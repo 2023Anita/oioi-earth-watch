@@ -21,6 +21,10 @@ on:
         description: "Devices for the language switch check"
         required: false
         default: "phone pad"
+      langscreens:
+        description: "Screens for the language switch check (language, layers, settings, home)"
+        required: false
+        default: "language home"
 
 jobs:
   shots:
@@ -71,10 +75,14 @@ jobs:
             # warm-up (Metal shaders, caches)
             to 120 xcrun simctl launch "$U" "$BID" -ewScreenshot YES -ewLayers earthquakes,satellites,day_night < /dev/null || true
             sleep $((30 * F)); to 30 xcrun simctl terminate "$U" "$BID" < /dev/null || true
-            for SCREEN in language home; do
-              OPEN=(-ewOpen language); [ "$SCREEN" = home ] && OPEN=()
+            for SCREEN in ${{ github.event.inputs.langscreens || 'language home' }}; do
+              OPEN=(-ewOpen "$SCREEN"); [ "$SCREEN" = home ] && OPEN=()
               START=$((24 * F)); EVERY=$((24 * F))
-              to 30 xcrun simctl terminate "$U" "$BID" < /dev/null 2>/dev/null || true
+              # make sure no earlier instance survives (a surviving one is just brought to front, ignoring the arguments)
+              for _ in 1 2 3; do
+                to 30 xcrun simctl terminate "$U" "$BID" < /dev/null 2>/dev/null || true; sleep 3
+                to 20 xcrun simctl spawn "$U" launchctl list < /dev/null 2>/dev/null | grep -qi earthwatch || break
+              done
               to 120 xcrun simctl launch --stdout="$PWD/shots/ls-$DEV-$SCREEN.log" --stderr="$PWD/shots/ls-$DEV-$SCREEN.log" "$U" "$BID" \
                 -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -ewScreenshot YES -ewProjection globe -ewCamera "30,60,1.45" \
                 -ewLayers earthquakes,satellites,day_night "${OPEN[@]}" -ewLangSteps ar,he,en -ewLangStart $START -ewLangEvery $EVERY < /dev/null || true
