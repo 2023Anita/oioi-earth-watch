@@ -15,6 +15,14 @@ on:
         description: "Comma-separated shot names (empty = all)"
         required: false
         default: ""
+      kinds:
+        description: "iphone ipad (space-separated)"
+        required: false
+        default: "iphone ipad"
+      ipadzoom:
+        description: "Globe zoom for iPad overview shots"
+        required: false
+        default: "2.4"
 
 jobs:
   build:
@@ -48,11 +56,18 @@ jobs:
         group: ["en zh-Hans zh-Hant ja", "ko de es fr", "it pt-BR ru tr", "id el ar he"]
     steps:
       - uses: actions/download-artifact@v4
+        if: contains(github.event.inputs.kinds || 'iphone ipad', matrix.kind)
         with: { name: app }
       - run: unzip -q app.zip
+        if: contains(github.event.inputs.kinds || 'iphone ipad', matrix.kind)
       - name: Simulator
+        if: contains(github.event.inputs.kinds || 'iphone ipad', matrix.kind)
         timeout-minutes: 15
+        env:
+          LANGS_IN: ${{ github.event.inputs.langs }}
         run: |
+          if [ -n "$LANGS_IN" ]; then hit=0; for l in ${{ matrix.group }}; do echo " $LANGS_IN " | grep -q " $l " && hit=1; done
+            if [ $hit = 0 ]; then echo "SKIP=1" >> "$GITHUB_ENV"; echo "no language of this group requested"; exit 0; fi; fi
           if [ "${{ matrix.kind }}" = iphone ]; then NAMES="iPhone 17 Pro Max|iPhone 16 Pro Max"; else NAMES="iPad Pro 13-inch (M5)|iPad Pro 13-inch (M4)|iPad Air 13-inch (M3)"; fi
           DT=$(xcrun simctl list devicetypes -j | python3 -c "
           import json,sys
@@ -67,14 +82,16 @@ jobs:
           xcrun simctl install "$UDID" EarthWatch.app
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
       - name: Screenshots
+        if: contains(github.event.inputs.kinds || 'iphone ipad', matrix.kind)
         timeout-minutes: 60
         env:
           LANGS_IN: ${{ github.event.inputs.langs }}
           ONLY: ${{ github.event.inputs.only }}
         run: |
+          [ "${SKIP:-0}" = 1 ] && exit 0
           B=com.oioiacademy.earthwatch
           T() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          if [ "${{ matrix.kind }}" = iphone ]; then W=1; Z=1.45; else W=2; Z=1.6; fi
+          if [ "${{ matrix.kind }}" = iphone ]; then W=1; Z=1.45; else W=2; Z=${{ github.event.inputs.ipadzoom || '2.4' }}; fi
           # warm-up: first launch compiles the Metal shaders and fills the disk caches (satellites, quakes)
           T 120 xcrun simctl launch "$UDID" $B -ewScreenshot YES -ewLayers earthquakes,satellites,maritime,day_night >/dev/null || true
           sleep $((40 * W)); T 30 xcrun simctl terminate "$UDID" $B || true
@@ -105,7 +122,7 @@ jobs:
           for p in sorted(glob.glob('shots/*/*/*.png')):
               b=open(p,'rb').read(24); print(p, struct.unpack('>II', b[16:24]))"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && contains(github.event.inputs.kinds || 'iphone ipad', matrix.kind)
         with:
           name: appstore-shots-${{ matrix.kind }}-${{ strategy.job-index }}
           path: shots/
