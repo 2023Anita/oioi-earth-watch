@@ -172,7 +172,7 @@ struct RightNowContent: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(L("home.rightNow")).font(.system(size: 15, weight: .semibold))
                 Spacer()
-                Text(Date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                Text(Date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(Fmt.loc)))
                     .font(.system(size: 12.5, weight: .medium)).foregroundStyle(DS.Colors.text3)
             }
             .padding(.horizontal, 4).padding(.top, 16).padding(.bottom, 10)

@@ -20,7 +20,8 @@ struct MapContainer: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
 
     func makeUIView(context: Context) -> MLNMapView {
-        let lang = Bundle.main.preferredLocalizations.first ?? "en"
+        let lang = AppLanguage.shared.code
+        context.coordinator.language = lang
         let map = MLNMapView(frame: .zero, styleURL: MapStyle.fileURL(projection: model.projection, language: lang))
         map.semanticContentAttribute = .forceLeftToRight
         map.backgroundColor = UIColor(hex: "#03060C")
@@ -66,10 +67,12 @@ struct MapContainer: UIViewRepresentable {
         c.renderer?.applyFramePlan()
         c.renderer?.updateSelectionTrack()
 
-        if c.projection != model.projection {
+        // Projection or in-app language changed: reload the style (map labels follow the language).
+        let lang = AppLanguage.shared.code
+        if c.projection != model.projection || c.language != lang {
+            if c.projection != model.projection { c.frameMonitor.reset() }
             c.projection = model.projection
-            c.frameMonitor.reset()
-            let lang = Bundle.main.preferredLocalizations.first ?? "en"
+            c.language = lang
             map.styleURL = MapStyle.fileURL(projection: model.projection, language: lang)
         }
         let insets = model.mapInsets
@@ -101,6 +104,7 @@ struct MapContainer: UIViewRepresentable {
         private(set) var flying = false
         private(set) var styleReady = false
         var appliedInsets = UIEdgeInsets.zero
+        var language = ""
         private var lastCameraPush: CFTimeInterval = 0
         private var lastCameraSave: CFTimeInterval = 0
 

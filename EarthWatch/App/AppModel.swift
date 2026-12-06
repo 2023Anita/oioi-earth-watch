@@ -392,10 +392,25 @@ final class AppModel {
         switch o.open {
         case "layers": showLayers = true
         case "search": showSearch = true
-        case "settings": showSettings = true
+        case "settings", "language": showSettings = true
         case "saved": showSaved = true
         case "iss": Task { @MainActor in try? await Task.sleep(for: .seconds(8)); self.showISS() }
         default: break
+        }
+        // Language-switch check (-ewLangSteps ar,he,en): switch in place, no relaunch, as the picker does.
+        let d = UserDefaults.standard
+        print("EW language \(AppLanguage.shared.code) \(Date())")
+        if let steps = d.string(forKey: "ewLangSteps")?.split(separator: ",").map(String.init), !steps.isEmpty {
+            let first = d.double(forKey: "ewLangStart") > 0 ? d.double(forKey: "ewLangStart") : 20
+            let every = d.double(forKey: "ewLangEvery") > 0 ? d.double(forKey: "ewLangEvery") : 15
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(first))
+                for (i, code) in steps.enumerated() {
+                    if i > 0 { try? await Task.sleep(for: .seconds(every)) }
+                    AppLanguage.shared.select(code == "system" ? nil : code)
+                    print("EW language \(AppLanguage.shared.code) \(Date())")
+                }
+            }
         }
     }
 

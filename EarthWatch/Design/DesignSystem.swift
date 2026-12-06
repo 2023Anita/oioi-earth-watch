@@ -135,7 +135,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .font(.system(size: 15.5, weight: .semibold))
             .lineLimit(1).minimumScaleFactor(0.8)
             .foregroundStyle(DS.Colors.onCyan)
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 14)
             .frame(minHeight: 44)
             .frame(maxWidth: .infinity)
             .background(Capsule().fill(LinearGradient(colors: [Color(hex: "#8FF3FA"), Color(hex: "#45D6E6")], startPoint: .top, endPoint: .bottom)))
@@ -146,14 +146,16 @@ struct PrimaryButtonStyle: ButtonStyle {
 }
 
 struct SecondaryButtonStyle: ButtonStyle {
+    /// Icon-only variant (fixed width) used when the labels would not fit on one line.
+    var compact = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 15, weight: .semibold))
             .lineLimit(1).minimumScaleFactor(0.8)
             .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 44)
-            .frame(maxWidth: .infinity)
+            .padding(.horizontal, compact ? 0 : 14)
+            .frame(minWidth: compact ? 52 : nil, minHeight: 44)
+            .frame(maxWidth: compact ? 52 : .infinity)
             .tileBackground(22)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(DS.Motion.snappy, value: configuration.isPressed)
@@ -187,12 +189,12 @@ enum Haptics {
 /// tools/build_strings.py from tools/strings_table.py, 16 languages).
 @inline(__always)
 func L(_ key: String) -> String {
-    String(localized: String.LocalizationValue(key))
+    AppLanguage.shared.string(key)   // the in-app language (Settings › Language); observable, so views re-render
 }
 
 /// Keyed format string, e.g. LF("layers.subtitle.count", on, total) with "%1$lld of %2$lld on".
 func LF(_ key: String, _ args: CVarArg...) -> String {
-    String(format: L(key), locale: Locale.current, arguments: args)
+    String(format: L(key), locale: AppLanguage.shared.locale, arguments: args)
 }
 
 /// Loading placeholder sheen (skeletons). Static with Reduce Motion.

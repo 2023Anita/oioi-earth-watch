@@ -13,6 +13,10 @@ on:
         description: "Comma-separated shot names to take (empty = all)"
         required: false
         default: ""
+      langswitch:
+        description: "yes = only the in-app language switch check (iPhone + iPad: zh-Hans → ar → he → en in place, then cold relaunch)"
+        required: false
+        default: "no"
 
 jobs:
   shots:
@@ -45,7 +49,56 @@ jobs:
           echo "PHONE_UDID=$(xcrun simctl create Shots-iPhone "$PHONE" "$RT")" >> "$GITHUB_ENV"
           echo "PAD_UDID=$(xcrun simctl create Shots-iPad "$PAD" "$RT")" >> "$GITHUB_ENV"
           echo "phone=$PHONE pad=$PAD runtime=$RT"
+      - name: Language switch check
+        if: github.event.inputs.langswitch == 'yes'
+        run: |
+          # Starts in zh-Hans (system), switches in place via AppLanguage.select (no relaunch) every 24 s (x3 on iPad):
+          # ar → he → en, screenshotting each; then a sequence ending in he and a cold relaunch with no
+          # language arguments, which must come back in Hebrew (stored choice + AppleLanguages).
+          APP=build/DerivedData/Build/Products/Debug-iphonesimulator/EarthWatch.app
+          BID=com.oioiacademy.earthwatch
+          mkdir -p shots
+          to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          for DEV in phone pad; do
+            U=$PHONE_UDID; F=1; [ "$DEV" = pad ] && { U=$PAD_UDID; F=3; }
+            xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b
+            xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
+            xcrun simctl install "$U" "$APP"
+            # warm-up (Metal shaders, caches)
+            to 120 xcrun simctl launch "$U" "$BID" -ewScreenshot YES -ewLayers earthquakes,satellites,day_night < /dev/null || true
+            sleep $((30 * F)); to 30 xcrun simctl terminate "$U" "$BID" < /dev/null || true
+            for SCREEN in language home; do
+              OPEN=(-ewOpen language); [ "$SCREEN" = home ] && OPEN=()
+              START=$((24 * F)); EVERY=$((24 * F))
+              to 30 xcrun simctl terminate "$U" "$BID" < /dev/null 2>/dev/null || true
+              to 120 xcrun simctl launch --stdout="$PWD/shots/ls-$DEV-$SCREEN.log" --stderr="$PWD/shots/ls-$DEV-$SCREEN.log" "$U" "$BID" \
+                -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -ewScreenshot YES -ewProjection globe -ewCamera "30,60,1.45" \
+                -ewLayers earthquakes,satellites,day_night "${OPEN[@]}" -ewLangSteps ar,he,en -ewLangStart $START -ewLangEvery $EVERY < /dev/null || true
+              T0=$(date +%s)
+              i=0
+              for L in zh-Hans ar he en; do
+                # mid-way between switches (the app's timer starts a few seconds after simctl returns)
+                AT=$((START + (i - 1) * EVERY + EVERY / 2)); [ $i = 0 ] && AT=$((START - 8))
+                while [ $(( $(date +%s) - T0 )) -lt $AT ]; do sleep 1; done
+                to 150 xcrun simctl io "$U" screenshot "shots/ls-$DEV-$SCREEN-$i-$L.png" < /dev/null || echo "screenshot timed out"
+                echo "$DEV $SCREEN $L at $(( $(date +%s) - T0 ))s"
+                i=$((i + 1))
+              done
+              sleep 2; grep "^EW language" "shots/ls-$DEV-$SCREEN.log" || true
+            done
+            # leave the app in Hebrew, then relaunch cold with no language arguments
+            to 30 xcrun simctl terminate "$U" "$BID" < /dev/null || true
+            to 120 xcrun simctl launch "$U" "$BID" -AppleLanguages "(zh-Hans)" -ewScreenshot YES -ewLangSteps he -ewLangStart 5 < /dev/null || true
+            sleep $((15 * F)); to 30 xcrun simctl terminate "$U" "$BID" < /dev/null || true
+            to 120 xcrun simctl launch --stdout="$PWD/shots/ls-$DEV-relaunch.log" --stderr="$PWD/shots/ls-$DEV-relaunch.log" "$U" "$BID" \
+              -ewScreenshot YES -ewKeepLanguage YES -ewOpen settings -ewProjection globe -ewCamera "32,35,1.45" -ewLayers earthquakes,day_night < /dev/null || true
+            sleep $((25 * F))
+            to 150 xcrun simctl io "$U" screenshot "shots/ls-$DEV-relaunch-he.png" < /dev/null || true
+            grep "^EW language" "shots/ls-$DEV-relaunch.log" || true
+          done
+          ls -la shots
       - name: Take screenshots
+        if: github.event.inputs.langswitch != 'yes'
         env:
           ONLY: ${{ github.event.inputs.only }}
         run: |

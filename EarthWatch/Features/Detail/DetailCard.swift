@@ -124,25 +124,49 @@ struct CardActions: View {
     var primary: (key: String, symbol: String, action: () -> Void)? = nil
 
     var body: some View {
+        // Three equal buttons when every label fits on one line; otherwise Save and Share shrink to icons
+        // (labels stay for VoiceOver) so the primary label (e.g. "Follow") is never truncated.
+        ViewThatFits(in: .horizontal) {
+            row(compact: false)
+            row(compact: true)
+        }
+        .padding(.top, 14)
+    }
+
+    @ViewBuilder
+    private func row(compact: Bool) -> some View {
         HStack(spacing: 8) {
             if let follow {
                 Button { follow(); Haptics.select() } label: { Label(L(model.followSelection ? "card.following" : "card.follow"), systemImage: "scope") }
                     .buttonStyle(PrimaryButtonStyle())
+                    .layoutPriority(1)
             } else if let primary {
-                Button(action: primary.action) { Label(L(primary.key), systemImage: primary.symbol) }.buttonStyle(PrimaryButtonStyle())
+                Button(action: primary.action) { Label(L(primary.key), systemImage: primary.symbol) }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .layoutPriority(1)
             }
             if let favorite {
                 let saved = model.library.isFavorite(kind: favorite.kind, refId: favorite.refId)
                 Button {
                     model.library.toggleFavorite(favorite)
                     Haptics.success()
-                } label: { Label(L(saved ? "card.saved" : "card.save"), systemImage: saved ? "star.fill" : "star") }
-                    .buttonStyle(SecondaryButtonStyle())
+                } label: { actionLabel(L(saved ? "card.saved" : "card.save"), saved ? "star.fill" : "star", compact: compact) }
+                    .buttonStyle(SecondaryButtonStyle(compact: compact))
+                    .accessibilityLabel(L(saved ? "card.saved" : "card.save"))
             }
-            ShareLink(item: shareText) { Label(L("card.share"), systemImage: "square.and.arrow.up") }
-                .buttonStyle(SecondaryButtonStyle())
+            ShareLink(item: shareText) { actionLabel(L("card.share"), "square.and.arrow.up", compact: compact) }
+                .buttonStyle(SecondaryButtonStyle(compact: compact))
+                .accessibilityLabel(L("card.share"))
         }
-        .padding(.top, 14)
+    }
+
+    @ViewBuilder
+    private func actionLabel(_ title: String, _ symbol: String, compact: Bool) -> some View {
+        if compact {
+            Image(systemName: symbol).frame(width: 22)
+        } else {
+            Label(title, systemImage: symbol)
+        }
     }
 }
 

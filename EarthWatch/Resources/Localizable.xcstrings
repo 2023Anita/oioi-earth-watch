@@ -22625,103 +22625,406 @@
         }
       }
     },
+    "settings.language.app": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لغة التطبيق"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App-Sprache"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Γλώσσα εφαρμογής"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App language"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma de la app"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Langue de l’app"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שפת האפליקציה"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bahasa aplikasi"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lingua dell’app"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリの言語"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱 언어"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma do app"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Язык приложения"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama dili"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 语言"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 語言"
+          }
+        }
+      }
+    },
+    "settings.language.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُطبَّق التغيير فورًا دون إعادة التشغيل."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gilt sofort – kein Neustart nötig."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Εφαρμόζεται αμέσως, χωρίς επανεκκίνηση."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes apply right away — no restart needed."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El cambio se aplica al instante, sin reiniciar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le changement s’applique aussitôt, sans redémarrer."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "השינוי חל מיד, בלי להפעיל מחדש."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Langsung berlaku tanpa perlu memulai ulang."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La modifica è immediata, senza riavviare."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切り替えるとすぐに反映され、再起動は不要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "바로 적용되며 다시 시작할 필요가 없습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A mudança vale na hora, sem reiniciar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменения применяются сразу, перезапуск не нужен."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değişiklik hemen uygulanır, yeniden başlatma gerekmez."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换后立即生效，无需重启。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切換後立即生效，無需重新啟動。"
+          }
+        }
+      }
+    },
     "settings.language.open": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "التغيير من إعدادات iOS"
+            "value": "يمكنك تغييرها أيضًا من إعدادات iOS"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "In den iOS-Einstellungen ändern"
+            "value": "Auch in den iOS-Einstellungen änderbar"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Αλλαγή στις Ρυθμίσεις iOS"
+            "value": "Μπορείτε να την αλλάξετε και στις Ρυθμίσεις του iOS"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change in iOS Settings"
+            "value": "You can also change it in iOS Settings"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambiar en Ajustes de iOS"
+            "value": "También puedes cambiarlo en Ajustes de iOS"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modifier dans Réglages iOS"
+            "value": "Vous pouvez aussi la changer dans Réglages iOS"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "שינוי בהגדרות iOS"
+            "value": "אפשר לשנות גם בהגדרות iOS"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ubah di Pengaturan iOS"
+            "value": "Bisa juga diubah di Pengaturan iOS"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambia nelle Impostazioni di iOS"
+            "value": "Puoi cambiarla anche in Impostazioni di iOS"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "iOS の設定で変更"
+            "value": "iOS の設定でも変更できます"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "iOS 설정에서 변경"
+            "value": "iOS 설정에서도 변경할 수 있습니다"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alterar nos Ajustes do iOS"
+            "value": "Você também pode mudar nos Ajustes do iOS"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Изменить в настройках iOS"
+            "value": "Также можно изменить в Настройках iOS"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "iOS Ayarlar’ında değiştir"
+            "value": "iOS Ayarlar’ından da değiştirebilirsiniz"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 iOS 设置中更改"
+            "value": "也可在系统设置中更改"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 iOS 設定中更改"
+            "value": "也可在系統設定中更改"
+          }
+        }
+      }
+    },
+    "settings.language.system": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حسب النظام"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie System"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Όπως το σύστημα"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow system"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar idioma del sistema"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comme le système"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "לפי המערכת"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ikuti sistem"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come il sistema"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システムに従う"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 설정 따르기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Igual ao sistema"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Как в системе"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sistemle aynı"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随系统"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟隨系統"
           }
         }
       }

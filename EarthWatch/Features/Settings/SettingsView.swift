@@ -7,18 +7,23 @@ import EarthWatchCore
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    /// Screenshot runs can open straight on the language list (-ewOpen language).
+    @State private var path: [SettingsRoute] = LaunchOptions.current.open == "language" ? [.language] : []
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             SettingsList()
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common.close")) { dismiss() } } }
         }
     }
 }
 
+enum SettingsRoute: Hashable { case language }
+
 struct SettingsList: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @State private var cacheCleared = false
+    private var lang: AppLanguage { AppLanguage.shared }
 
     var body: some View {
         @Bindable var model = model
@@ -34,8 +39,13 @@ struct SettingsList: View {
                 Text(L("settings.smoothness.footer")).font(.system(size: 12.5)).foregroundStyle(DS.Colors.text3)
             }
             Section(L("settings.language")) {
-                Button(L("settings.language.open")) {
-                    if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) }
+                NavigationLink(value: SettingsRoute.language) {
+                    HStack {
+                        Text(L("settings.language.app"))
+                        Spacer()
+                        Text(lang.selection.flatMap { AppLanguage.nativeNames[$0] } ?? L("settings.language.system"))
+                            .foregroundStyle(DS.Colors.text3)
+                    }
                 }
             }
             Section(L("settings.data")) {
@@ -59,6 +69,69 @@ struct SettingsList: View {
         .scrollContentBackground(.hidden)
         .background(Color(hex: "#070B12").ignoresSafeArea())
         .navigationTitle(L("settings.title"))
+        // Declared here (not in SettingsView) so it also works when Saved pushes this list.
+        .navigationDestination(for: SettingsRoute.self) { route in
+            switch route {
+            case .language: LanguagePickerView()
+            }
+        }
+    }
+}
+
+/// Settings › Language: follow the system, or one of the 16 languages (native names). Applies at once.
+struct LanguagePickerView: View {
+    @Environment(\.openURL) private var openURL
+    private var lang: AppLanguage { AppLanguage.shared }
+
+    var body: some View {
+        List {
+            Section {
+                row(code: nil, title: L("settings.language.system"),
+                    subtitle: AppLanguage.nativeNames[AppLanguage.systemCode()] ?? "")
+            }
+            Section {
+                ForEach(AppLanguage.pickerOrder, id: \.self) { code in
+                    row(code: code, title: AppLanguage.nativeNames[code] ?? code,
+                        subtitle: code == lang.code ? nil : lang.localizedName(code))
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(L("settings.language.footer"))
+                    Button(L("settings.language.open")) {
+                        if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) }
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color(hex: "#070B12").ignoresSafeArea())
+        .navigationTitle(L("settings.language"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func row(code: String?, title: String, subtitle: String?) -> some View {
+        let selected = lang.selection == code
+        return Button {
+            guard !selected else { return }
+            Haptics.select()
+            withAnimation(DS.Motion.gentle) { lang.select(code) }
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 16)).foregroundStyle(DS.Colors.text)
+                    if let subtitle, !subtitle.isEmpty {
+                        Text(subtitle).font(.system(size: 12.5)).foregroundStyle(DS.Colors.text3)
+                    }
+                }
+                Spacer(minLength: 8)
+                if selected {
+                    Image(systemName: "checkmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.Colors.cyan)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

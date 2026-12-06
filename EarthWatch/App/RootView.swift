@@ -91,6 +91,8 @@ struct RootView: View {
                 updateInsets(wide: wide, safe: geo.safeAreaInsets)
             }
             .onChange(of: wide) { _, w in updateInsets(wide: w, safe: geo.safeAreaInsets) }
+            // In-app language switch: the sidebar moves to the other side in RTL.
+            .onChange(of: AppLanguage.shared.code) { _, _ in updateInsets(wide: wide, safe: geo.safeAreaInsets) }
             .onAppear { updateInsets(wide: wide, safe: geo.safeAreaInsets) }
         }
         .sheet(isPresented: $model.showLayers) { LayersPanel().presentationDetents([.large]).presentationBackground(.clear) }
@@ -106,7 +108,9 @@ struct RootView: View {
             try? await Task.sleep(for: .seconds(8))
             if !model.mapReady { withAnimation(DS.Motion.gentle) { model.mapReady = true } }
         }
-        .environment(\.layoutDirection, AppLanguages.isRTL(Bundle.main.preferredLocalizations.first ?? "en") ? .rightToLeft : .leftToRight)
+        // Settings › Language (AppLanguage) applies at once: locale for dates/digits, RTL for ar/he.
+        .environment(\.locale, AppLanguage.shared.locale)
+        .environment(\.layoutDirection, AppLanguage.shared.isRTL ? .rightToLeft : .leftToRight)
     }
 
     /// The map centres the globe in the space the panels leave free (map coordinates ignore the safe area).
@@ -114,7 +118,7 @@ struct RootView: View {
         let insets: UIEdgeInsets
         if wide {
             // Sidebar on the leading side (mirrored in RTL), chips across the top.
-            let rtl = AppLanguages.isRTL(Bundle.main.preferredLocalizations.first ?? "en")
+            let rtl = AppLanguage.shared.isRTL
             let side: CGFloat = 12 + 380 + 12
             insets = UIEdgeInsets(top: safe.top + 50, left: rtl ? 0 : side, bottom: safe.bottom, right: rtl ? side : 64)
         } else {
