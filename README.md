@@ -52,11 +52,18 @@ Live check of the public sources (Linux or macOS): `EW_LIVE=1 swift test --packa
 3. `python3 tools/build_strings.py` (fails loudly on any missing key or placeholder mismatch).
 
 ## 3D globe
-MapLibre Native **stable 7.1.0 has no globe**; globe rendering ships in pre-releases (`2026.11.2-globe`,
-maplibre-native PR #4533). The style already sets `"projection": {"type": "globe"}`; stable builds ignore it and
-draw Mercator. To enable the globe, change `packages.MapLibre.exactVersion` in `project.yml` to `2026.11.2-globe`
-and set `EW_GLOBE_ENABLED = YES` in `Config/App.xcconfig` (this shows the 3D/2D button and the setting; with NO
-they are hidden and the map is flat). Recommendation: ship 1.0 on stable 2D, switch when a stable globe release exists.
+Since build 7 the app links the MapLibre Native **globe pre-release `2026.11.2-globe`** (maplibre-native PR #4533)
+and `EW_GLOBE_ENABLED = YES`: the style sets `"projection": {"type": "globe"}` (plus a `sky` atmosphere), the app
+opens on the globe, spins it slowly while idle (any touch stops it), uses `isCoordinateOccluded` for taps and the
+"behind the globe" pill, and a frame-rate watchdog (EarthWatchCore `FrameRateMonitor`) switches to the flat map when
+the device stays below ~24 fps while the camera moves. The 3D/2D button and Settings remember the choice.
+To go back to stable 2D: `exactVersion: 7.1.0` in `project.yml` and `EW_GLOBE_ENABLED = NO`.
+`GlobeAppTests` (app-hosted) loads the globe style with every layer on and switches flat ↔ globe in CI.
+
+## Screenshots
+`.github/workflows/screenshots.yml` (manual) builds for the simulator and captures iPhone + iPad, RTL (ar/he),
+long languages and large Dynamic Type via launch arguments (`-ewScreenshot YES -ewOpen layers|search|settings|onboarding|iss
+-ewCamera lat,lon,zoom -ewLayers a,b -ewProjection globe|flat`).
 
 ## Smoothness implementation (where to look)
 - 120 Hz: `CADisableMinimumFrameDurationOnPhone`, `MapRenderer.applyFramePlan()` (CAFrameRateRange + MLNMapView fps) driven by `FramePolicy` (Core).
