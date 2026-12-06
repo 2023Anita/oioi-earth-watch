@@ -68,27 +68,41 @@ final class AppLanguage: @unchecked Sendable {
         }
         let c = selection ?? Self.systemCode()
         guard c != code || locale.identifier != Self.makeLocale(c, explicit: selection != nil).identifier else { return }
+        let rtl = AppLanguages.isRTL(c)
+        // UIKit first, so the views SwiftUI re-renders below already have the new direction: a UIKit view left
+        // with the old forced direction under a SwiftUI subtree with the new one draws its text mirrored.
+        if Thread.isMainThread { Self.applyUIKitDirectionNow(rtl: rtl) }
         bundle = Self.bundle(for: c)
         locale = Self.makeLocale(c, explicit: selection != nil)
         code = c   // last: observers re-render with bundle and locale already in place
-        Self.applyUIKitDirection(rtl: isRTL)
+        Self.applyUIKitDirection(rtl: rtl)   // again after the re-render (views created or reused by it)
     }
 
-    /// UIKit chrome (navigation bars, back chevrons, switches) follows UIView.appearance at creation and the
-    /// window's views now; SwiftUI content follows \.layoutDirection (AppLanguageEnvironment).
+    /// UIKit views (navigation bars, back chevrons, switches, list cells kept by an open sheet) follow
+    /// UIView.appearance at creation and are updated here when the language changes; SwiftUI content follows
+    /// \.layoutDirection (AppLanguageEnvironment). The map (MapLibre) keeps its own left-to-right direction.
     static func applyUIKitDirection(rtl: Bool) {
+        DispatchQueue.main.async { applyUIKitDirectionNow(rtl: rtl) }
+    }
+
+    static func applyUIKitDirectionNow(rtl: Bool) {
         let attr: UISemanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
-        DispatchQueue.main.async {
-            UIView.appearance().semanticContentAttribute = attr
-            UINavigationBar.appearance().semanticContentAttribute = attr
-            for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
-                for w in scene.windows { w.semanticContentAttribute = attr; update(w, attr) }
+        UIView.appearance().semanticContentAttribute = attr
+        UINavigationBar.appearance().semanticContentAttribute = attr
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            for w in scene.windows {
+                update(w, attr)
+                w.setNeedsLayout()
             }
         }
     }
 
     private static func update(_ v: UIView, _ attr: UISemanticContentAttribute) {
-        if v is UINavigationBar || v is UIToolbar || v is UISwitch { v.semanticContentAttribute = attr }
+        if NSStringFromClass(type(of: v)).hasPrefix("MLN") { return }   // MapLibre map and its ornaments
+        if v.semanticContentAttribute != attr {
+            v.semanticContentAttribute = attr
+            v.setNeedsLayout()
+        }
         for sub in v.subviews { update(sub, attr) }
     }
 
