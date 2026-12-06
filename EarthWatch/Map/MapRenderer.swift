@@ -188,7 +188,11 @@ final class MapRenderer: NSObject {
         add(track)
         let sats = MLNCircleStyleLayer(identifier: "ew-sats-pt", source: src(ID.sats))
         sats.circleColor = NSExpression(forKeyPath: "color")
-        sats.circleRadius = NSExpression(format: "TERNARY(station == YES, 3.2, mgl_interpolate:withCurveType:parameters:stops:($zoomLevel, 'linear', nil, %@))", [1: 0.8, 6: 1.6])
+        // A zoom expression must be the top-level interpolate (MapLibre throws otherwise): put the
+        // station/other choice inside the stops instead of wrapping the interpolate in a TERNARY.
+        sats.circleRadius = NSExpression(format: "mgl_interpolate:withCurveType:parameters:stops:($zoomLevel, 'linear', nil, %@)",
+                                         [1: NSExpression(format: "TERNARY(station == YES, 3.2, 0.8)"),
+                                          6: NSExpression(format: "TERNARY(station == YES, 3.2, 1.6)")])
         sats.circleOpacity = NSExpression(format: "TERNARY(station == YES, 1, 0.5)")
         add(sats)
 
