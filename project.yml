@@ -12,13 +12,12 @@ options:
   groupSortPosition: top
 
 packages:
-  # 地图：MapLibre Native iOS（Metal）。稳定版 7.1.0 只有墨卡托 2D；
-  # 3D 地球需要预发布的 globe 构建（2026.11.2-globe，PR maplibre-native#4533）。
-  # 切换方法见 README「3D 地球」：把下面 exactVersion 改成 2026.11.2-globe 即可，代码无需改动
-  # （样式里写 "projection": {"type": "globe"}，稳定版会忽略并按墨卡托绘制）。
+  # 地图：MapLibre Native iOS（Metal）。build 7 起用预发布的 globe 构建 2026.11.2-globe
+  # （PR maplibre-native#4533：样式 "projection": {"type": "globe"} 画 3D 地球，isCoordinateOccluded）。
+  # 退回稳定版：exactVersion 改回 7.1.0，并把 Config/App.xcconfig 的 EW_GLOBE_ENABLED 改成 NO。
   MapLibre:
     url: https://github.com/maplibre/maplibre-gl-native-distribution
-    exactVersion: 7.1.0
+    exactVersion: 2026.11.2-globe
   EarthWatchCore:
     path: Packages/EarthWatchCore
 

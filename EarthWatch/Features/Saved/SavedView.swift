@@ -19,10 +19,11 @@ struct SavedView: View {
                     }
                     ForEach(lib.favorites) { f in
                         Button {
+                            model.showSaved = false
+                            if f.kind == .aircraft { model.openFlightFavorite(f); return }
                             if let lat = f.lat, let lon = f.lon { model.fly(to: GeoPoint(lat: lat, lon: lon), zoom: 7) }
                             model.selection = selection(for: f)
-                            model.showSaved = false
-                        } label: { Label(f.title, systemImage: "star.fill").lineLimit(1) }
+                        } label: { Label(f.title, systemImage: f.kind == .aircraft ? "airplane" : "star.fill").lineLimit(1) }
                     }
                     .onDelete { idx in for i in idx.sorted(by: >) { lib.removeFavorite(lib.favorites[i]) } }
                 } header: { Text(L("favorites.title")) }
@@ -81,8 +82,7 @@ struct SavedView: View {
         case .channel: return .channel(f.refId)
         case .quake: return .quake(f.refId)
         case .incident: return .incident(f.refId)
-        case .aircraft: return .aircraft(f.refId)
-        case .place: return nil
+        case .aircraft, .place: return nil
         }
     }
 }

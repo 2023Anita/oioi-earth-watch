@@ -43,35 +43,123 @@ struct MapControls: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
-        VStack(spacing: 0) {
-            control("location.north.line", label: L("a11y.compass")) { model.fly(to: model.savedCamera.map { GeoPoint(lat: $0.lat, lon: $0.lon) } ?? .init(lat: 30, lon: 60), zoom: model.savedCamera?.zoom ?? 1.2) }
-            if AppConfig.current.globeEnabled {
-            Divider().frame(width: 24).overlay(Color.white.opacity(0.18))
-            Button {
-                withAnimation(DS.Motion.snappy) { model.projection = model.projection == .globe ? .flat : .globe }
-                Haptics.toggle()
-            } label: {
-                Text(model.projection == .globe ? L("map.mode.3d") : L("map.mode.2d"))
-                    .font(.system(size: 13, weight: .bold)).frame(width: 48, height: 46)
+        VStack(spacing: 10) {
+            VStack(spacing: 0) {
+                if AppConfig.current.globeEnabled {
+                    Button {
+                        model.userSetProjection(model.projection == .globe ? .flat : .globe)
+                    } label: {
+                        Text(model.projection == .globe ? L("map.mode.3d") : L("map.mode.2d"))
+                            .font(.system(size: 13, weight: .bold)).frame(width: 48, height: 46)
+                            .contentTransition(.opacity)
+                    }
+                    .accessibilityLabel(model.projection == .globe ? L("a11y.switchTo2D") : L("a11y.switchTo3D"))
+                    divider
+                }
+                control("square.3.layers.3d", label: L("layers.title")) { model.showLayers = true }
             }
-            .accessibilityLabel(model.projection == .globe ? L("a11y.switchTo2D") : L("a11y.switchTo3D"))
+            .controlStack()
+
+            VStack(spacing: 0) {
+                Button { model.showAircraftNearby() } label: {
+                    Image(systemName: "airplane").font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(model.layers.isOn(.flights) ? Color(hex: "#FFCF6E") : .white.opacity(0.92))
+                        .frame(width: 48, height: 46)
+                }
+                .accessibilityLabel(L("map.aircraft"))
+                .accessibilityHint(L("map.aircraft.hint"))
+                divider
+                Button { model.locateMe() } label: {
+                    Group {
+                        if model.location.state == .locating || model.location.state == .asking {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: model.location.showsPuck ? "location.fill" : "location")
+                                .font(.system(size: 17, weight: .medium))
+                        }
+                    }
+                    .frame(width: 48, height: 46)
+                }
+                .accessibilityLabel(L("map.myLocation"))
+                divider
+                control("location.north.line", label: L("a11y.compass")) {
+                    model.cameraRequest = CameraRequest(center: model.mapCenter, zoom: model.zoom, resetNorth: true)
+                }
             }
-            Divider().frame(width: 24).overlay(Color.white.opacity(0.18))
-            control("square.3.layers.3d", label: L("layers.title")) { model.showLayers = true }
+            .controlStack()
         }
-        .foregroundStyle(.white.opacity(0.92))
-        .padding(.vertical, 4)
-        .frame(width: 48)
-        .glass(24, interactive: true)
         .dynamicTypeSize(...DS.TypeCap.controls)
     }
+
+    private var divider: some View { Divider().frame(width: 24).overlay(Color.white.opacity(0.18)) }
 
     private func control(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 18, weight: .medium)).frame(width: 48, height: 46)
         }
         .accessibilityLabel(label)
+    }
+}
+
+private extension View {
+    func controlStack() -> some View {
+        self.foregroundStyle(.white.opacity(0.92))
+            .padding(.vertical, 4)
+            .frame(width: 48)
+            .glass(24, interactive: true)
+    }
+}
+
+/// Quick layer switches floating over the map: earthquakes, aircraft, satellites, ships, cameras, more.
+struct QuickLayerChips: View {
+    @Environment(AppModel.self) private var model
+    static let ids: [LayerID] = [.earthquakes, .flights, .satellites, .maritime, .cctv]
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(Self.ids, id: \.self) { id in
+                    QuickChip(spec: LayerCatalog.spec(id))
+                }
+                Button { model.showLayers = true } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 14, weight: .bold))
+                        .frame(width: 36, height: 32)
+                        .glass(16, interactive: true)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("home.chip.more"))
+            }
+            .padding(.horizontal, 2)
+            .padding(.vertical, 2)
+        }
+        .scrollClipDisabled()
+        .dynamicTypeSize(...DS.TypeCap.controls)
+    }
+}
+
+struct QuickChip: View {
+    @Environment(AppModel.self) private var model
+    let spec: LayerSpec
+
+    var body: some View {
+        let on = model.layers.isOn(spec.id)
+        Button { model.toggle(spec.id) } label: {
+            HStack(spacing: 5) {
+                Image(systemName: spec.symbol).font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(on ? Color(hex: spec.color) : DS.Colors.text3)
+                Text(L("chip.\(spec.id.rawValue)")).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    .foregroundStyle(on ? DS.Colors.text : DS.Colors.text2)
+            }
+            .padding(.leading, 9).padding(.trailing, 11).frame(height: 32)
+            .background(Capsule().fill(on ? Color(hex: spec.color).opacity(0.18) : Color.clear))
+            .overlay(Capsule().strokeBorder(on ? Color(hex: spec.color).opacity(0.55) : Color.white.opacity(0.08), lineWidth: 1))
+            .glass(16, interactive: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L(spec.titleKey))
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityHint(on ? L("a11y.layer.on") : L("a11y.layer.off"))
+        .animation(DS.Motion.snappy, value: on)
     }
 }
 
@@ -91,24 +179,18 @@ struct RightNowContent: View {
             .padding(.horizontal, 4).padding(.top, 16).padding(.bottom, 10)
 
             HStack(spacing: 8) {
-                StatTile(symbol: "waveform.path.ecg", color: Color(hex: "#FF9A5C"), value: d.quakes.count, titleKey: "home.tile.quakes", subtitleKey: "home.tile.quakes.sub")
+                StatTile(symbol: "waveform.path.ecg", color: Color(hex: "#FF9A5C"), value: d.quakes.count, titleKey: "home.tile.quakes", subtitleKey: "home.tile.quakes.sub",
+                         loading: d.quakes.isEmpty && d.status[.earthquakes]?.failed != true)
                     .onTapGesture { model.layers.set(.earthquakes, true) }
-                StatTile(symbol: "ferry.fill", color: Color(hex: "#5FEBDD"), value: d.shipCountFresh, titleKey: "home.tile.vessels", subtitleKey: "home.tile.vessels.sub")
-                StatTile(symbol: "dot.radiowaves.left.and.right", color: Color(hex: "#BDB3FF"), value: d.satelliteCount, titleKey: "home.tile.satellites", subtitleKey: "home.tile.satellites.sub")
+                StatTile(symbol: "ferry.fill", color: Color(hex: "#5FEBDD"), value: d.shipCountFresh, titleKey: "home.tile.vessels", subtitleKey: "home.tile.vessels.sub",
+                         loading: d.ships.isEmpty && d.status[.maritime]?.failed != true && model.layers.isOn(.maritime))
+                    .onTapGesture { model.perform(.shipsBalticOnly) }
+                StatTile(symbol: "dot.radiowaves.left.and.right", color: Color(hex: "#BDB3FF"), value: d.satelliteCount, titleKey: "home.tile.satellites", subtitleKey: "home.tile.satellites.sub",
+                         loading: d.satellites == nil && d.status[.satellites]?.failed != true)
+                    .onTapGesture { model.showISS() }
+                    .accessibilityHint(L("sat.iss.find"))
             }
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(LayerCatalog.primary.prefix(6)) { spec in
-                        LayerChip(spec: spec)
-                    }
-                    Button { model.showLayers = true } label: {
-                        Text(L("home.chip.more")).font(.system(size: 13.5, weight: .medium)).foregroundStyle(DS.Colors.text2)
-                            .padding(.horizontal, 12).frame(height: 34).tileBackground(DS.Radius.chip)
-                    }
-                }
-            }
-            .padding(.top, 14)
+            .padding(.bottom, 2)
 
             if let q = d.strongestQuake {
                 Button {
@@ -128,14 +210,23 @@ struct StatTile: View {
     let value: Int
     let titleKey: String
     let subtitleKey: String
+    var loading = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(color)
                 .frame(width: 28, height: 28).background(RoundedRectangle(cornerRadius: 9).fill(color.opacity(0.14)))
                 .padding(.bottom, 10)
-            Text(Fmt.int(value)).font(.system(size: 23, weight: .semibold)).monospacedDigit()
-                .contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
+            Group {
+                if loading {
+                    RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.10)).frame(width: 54, height: 22)
+                        .shimmering().padding(.vertical, 3)
+                        .accessibilityLabel(L("layers.status.loading"))
+                } else {
+                    Text(Fmt.int(value)).font(.system(size: 23, weight: .semibold)).monospacedDigit()
+                        .contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
+                }
+            }
             Text(L(titleKey)).font(.system(size: 12.5, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 6)
             Text(L(subtitleKey)).font(.system(size: 11)).foregroundStyle(DS.Colors.text3).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 3)
         }

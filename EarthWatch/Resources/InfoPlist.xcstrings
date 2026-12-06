@@ -101,6 +101,107 @@
           }
         }
       }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُستخدم موقعك على هذا الجهاز فقط لتوسيط الخريطة حيث أنت. لا يُرفع ولا يُخزَّن أبدًا."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihr Standort wird nur auf diesem Gerät verwendet, um die Karte auf Ihre Position zu zentrieren. Er wird nie hochgeladen oder gespeichert."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Η τοποθεσία σας χρησιμοποιείται μόνο σε αυτή τη συσκευή για να κεντράρει τον χάρτη εκεί που βρίσκεστε. Δεν αποστέλλεται ούτε αποθηκεύεται ποτέ."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your location is used only on this device to centre the map on where you are. It is never uploaded or stored."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu ubicación se usa solo en este dispositivo para centrar el mapa donde estás. Nunca se sube ni se guarda."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre position sert uniquement sur cet appareil à centrer la carte sur l’endroit où vous êtes. Elle n’est jamais envoyée ni conservée."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "המיקום שלכם משמש רק במכשיר הזה כדי למרכז את המפה במקום שבו אתם נמצאים. הוא לעולם אינו נשלח או נשמר."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokasi Anda hanya dipakai di perangkat ini untuk memusatkan peta ke tempat Anda berada. Tidak pernah diunggah atau disimpan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tua posizione viene usata solo su questo dispositivo per centrare la mappa dove ti trovi. Non viene mai caricata né salvata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在地は、地図をあなたのいる場所に移動するためだけに端末内で使われます。送信・保存はしません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위치는 지도를 현재 위치로 옮기는 데에만 이 기기에서 사용되며, 업로드하거나 저장하지 않습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua localização é usada só neste aparelho para centralizar o mapa onde você está. Ela nunca é enviada nem salva."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваше местоположение используется только на этом устройстве, чтобы показать на карте, где вы находитесь. Оно не отправляется и не сохраняется."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konumunuz yalnızca bu cihazda, haritayı bulunduğunuz yere ortalamak için kullanılır. Asla yüklenmez veya saklanmaz."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的位置只在本机用于将地图移到你所在的地方，不会上传或保存。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的位置只在本機用於將地圖移到你所在的地方，不會上傳或儲存。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

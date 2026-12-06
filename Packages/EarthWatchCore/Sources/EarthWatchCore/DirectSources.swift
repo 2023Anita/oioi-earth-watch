@@ -16,6 +16,10 @@ public enum SourceName {
     public static let usgs = "USGS Earthquake Hazards Program"
     public static let gdelt = "GDELT Project"
     public static let celestrak = "CelesTrak"
+    /// Fallback when CelesTrak cannot be reached: SatNOGS DB (Libre Space Foundation), CC BY-SA 4.0.
+    public static let satnogs = "SatNOGS DB (CC BY-SA 4.0)"
+    /// ISS elements when neither list carries it.
+    public static let wheretheiss = "wheretheiss.at"
     public static let digitraffic = "Fintraffic Digitraffic (CC BY 4.0)"
     public static let cameras = "Government transport agencies"
     public static let channels = "Broadcasters’ official channels"
@@ -69,6 +73,44 @@ extension String {
         var s = Substring(self)
         while let last = s.last, last == " " || last == "\t" || last == "\r" { s.removeLast() }
         return String(s)
+    }
+}
+
+// MARK: - SatNOGS DB TLE list (fallback)
+
+public enum SatNOGSParser {
+    struct Row: Decodable { let tle0: String?; let tle1: String?; let tle2: String?; let norad_cat_id: Int? }
+    /// Crewed stations (ISS, Tiangong) go to "stations", everything else to "other".
+    public static let stationIds: Set<Int> = [25544, 48274]
+
+    public static func groups(_ data: Data) -> [TLEGroup] {
+        guard let rows = try? JSONDecoder().decode([Row].self, from: data) else { return [] }
+        var stations: [[String]] = [], other: [[String]] = []
+        for r in rows {
+            guard let l1 = r.tle1, let l2 = r.tle2, l1.hasPrefix("1 "), l2.hasPrefix("2 ") else { continue }
+            var name = (r.tle0 ?? "").trimmingCharacters(in: .whitespaces)
+            if name.hasPrefix("0 ") { name.removeFirst(2) }
+            if name.isEmpty { name = "NORAD \(r.norad_cat_id ?? 0)" }
+            let set = [name, l1, l2]
+            if let n = r.norad_cat_id, stationIds.contains(n) { stations.append(set) } else { other.append(set) }
+        }
+        var out: [TLEGroup] = []
+        if !stations.isEmpty { out.append(TLEGroup(group: "stations", sets: stations)) }
+        if !other.isEmpty { out.append(TLEGroup(group: "satnogs", sets: other)) }
+        return out
+    }
+}
+
+extension TLEGroup {
+    /// NORAD catalogue number from line 1 (columns 3–7) without a full parse.
+    public static func noradId(line1: String) -> Int? {
+        let chars = Array(line1)
+        guard chars.count >= 7 else { return nil }
+        return Int(String(chars[2..<7]).trimmingCharacters(in: .whitespaces))
+    }
+
+    public static func contains(_ groups: [TLEGroup], norad: Int) -> Bool {
+        groups.contains { g in g.sets.contains { $0.count == 3 && noradId(line1: $0[1]) == norad } }
     }
 }
 
@@ -441,9 +483,10 @@ public actor DirectClient {
         }
     }
 
-    public func get(_ urlString: String, headers: [String: String] = [:]) async throws -> Data {
+    public func get(_ urlString: String, headers: [String: String] = [:], timeout: TimeInterval? = nil) async throws -> Data {
         guard let url = URL(string: urlString) else { throw DirectError.http(0, urlString) }
         var req = URLRequest(url: url)
+        if let timeout { req.timeoutInterval = timeout }
         req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
         let (data, resp) = try await session.data(for: req)
@@ -495,18 +538,43 @@ public actor DirectClient {
     }
 
     // CelesTrak — four groups. CelesTrak asks clients to cache; the app refreshes at most every 6 h.
+    // If CelesTrak cannot be reached (it rate-limits busy IPs; some networks block it) the app falls back
+    // to SatNOGS DB's public TLE list (≈1,700 objects, CC BY-SA 4.0), and always makes sure the ISS is in.
     public static let tleGroups = ["stations", "gps-ops", "weather", "starlink"]
+    public static let celestrakHosts = ["https://celestrak.org", "https://celestrak.com"]
+    public static let satnogsTLE = "https://db.satnogs.org/api/tle/?format=json"
+    public static let issTLE = "https://api.wheretheiss.at/v1/satellites/25544/tles?format=text"
 
     public func satellites() async throws -> Envelope<SatelliteCatalog> {
         var groups: [TLEGroup] = []
-        for g in Self.tleGroups {
-            if let d = try? await get("https://celestrak.org/NORAD/elements/gp.php?GROUP=\(g)&FORMAT=tle") {
+        var sources: [String] = []
+        // Probe with the small "stations" group (short timeout) and keep the host that answered.
+        var host: String?
+        for h in Self.celestrakHosts {
+            if let d = try? await get("\(h)/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle", timeout: 12) {
                 let sets = TLEText.parse(String(decoding: d, as: UTF8.self))
-                if !sets.isEmpty { groups.append(TLEGroup(group: g, sets: sets)) }
+                if !sets.isEmpty { groups.append(TLEGroup(group: "stations", sets: sets)); host = h; break }
             }
         }
+        if let host {
+            for g in Self.tleGroups where g != "stations" {
+                if let d = try? await get("\(host)/NORAD/elements/gp.php?GROUP=\(g)&FORMAT=tle", timeout: 30) {
+                    let sets = TLEText.parse(String(decoding: d, as: UTF8.self))
+                    if !sets.isEmpty { groups.append(TLEGroup(group: g, sets: sets)) }
+                }
+            }
+            sources.append(SourceName.celestrak)
+        } else if let d = try? await get(Self.satnogsTLE, timeout: 30) {
+            let fallback = SatNOGSParser.groups(d)
+            if !fallback.isEmpty { groups += fallback; sources.append(SourceName.satnogs) }
+        }
+        if !TLEGroup.contains(groups, norad: SatelliteField.issNorad),
+           let d = try? await get(Self.issTLE, timeout: 15) {
+            let sets = TLEText.parse(String(decoding: d, as: UTF8.self))
+            if !sets.isEmpty { groups.append(TLEGroup(group: "stations", sets: sets)); sources.append(SourceName.wheretheiss) }
+        }
         guard !groups.isEmpty else { throw DirectError.empty("celestrak") }
-        return Envelope(updatedAt: Date(), source: SourceName.celestrak, data: SatelliteCatalog(groups: groups))
+        return Envelope(updatedAt: Date(), source: sources.joined(separator: " · "), data: SatelliteCatalog(groups: groups))
     }
 
     // Government traffic cameras — all whitelisted agencies in parallel; failures are skipped.

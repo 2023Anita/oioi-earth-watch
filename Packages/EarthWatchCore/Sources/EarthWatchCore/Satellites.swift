@@ -24,6 +24,8 @@ public enum SatelliteGroupKind: String, Sendable, CaseIterable, Codable {
 }
 
 public struct SatelliteField: Sendable {
+    /// International Space Station (highlighted on the map).
+    public static let issNorad = 25544
     public struct Entry: Sendable {
         public let propagator: SGP4Propagator
         public let group: SatelliteGroupKind

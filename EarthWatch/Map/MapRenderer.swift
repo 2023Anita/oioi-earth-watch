@@ -31,6 +31,11 @@ final class MapRenderer: NSObject {
     private var lastMovingUpdate: CFTimeInterval = 0
     private var lastNightUpdate: Date = .distantPast
     private var pulsePhase: Double = 0
+    // Idle globe spin
+    private(set) var isSpinning = false
+    private var lastSpinTick: CFTimeInterval = 0
+    private var lastOcclusionCheck: CFTimeInterval = 0
+    private var issVisible = false
 
     // Source / layer identifiers
     enum ID {
@@ -41,12 +46,14 @@ final class MapRenderer: NSObject {
         static let night = "ew-night", twilight = "ew-twilight", terminator = "ew-terminator"
         static let selection = "ew-selection"
         static let aircraft = "ew-aircraft"
+        static let iss = "ew-iss"
     }
 
     /// Layer ids that respond to taps, mapped to the selection kind they produce.
     static let tappable: Set<String> = ["ew-ships-pt", "ew-ships-arrow", "ew-ships-moving-arrow", "ew-ships-moving-pt",
                                         "ew-naval-pt", "ew-sats-pt", "ew-quakes-pt", "ew-incidents-pt",
-                                        "ew-channels-pt", "ew-cameras-pt", "ew-ships-cluster", "ew-aircraft-icon"]
+                                        "ew-channels-pt", "ew-cameras-pt", "ew-ships-cluster", "ew-aircraft-icon",
+                                        "ew-iss-icon"]
 
     init(mapView: MLNMapView, model: AppModel) {
         self.mapView = mapView
@@ -73,6 +80,7 @@ final class MapRenderer: NSObject {
         style.setImage(Glyphs.broadcast(), forName: "broadcast")
         style.setImage(Glyphs.plane(color: UIColor(hex: "#FFCF6E")), forName: "plane")
         style.setImage(Glyphs.plane(color: UIColor(hex: "#9AA7B8")), forName: "plane-ground")
+        style.setImage(Glyphs.station(), forName: "iss")
     }
 
     private func emptySource(_ id: String, clustered: Bool = false) -> MLNShapeSource {
@@ -90,7 +98,8 @@ final class MapRenderer: NSObject {
                        emptySource(ID.seaLanes), emptySource(ID.airLanes),
                        emptySource(ID.quakes), emptySource(ID.incidents), emptySource(ID.cameras), emptySource(ID.channels),
                        emptySource(ID.ships, clustered: true), emptySource(ID.shipsMoving), emptySource(ID.naval),
-                       emptySource(ID.sats), emptySource(ID.satTrack), emptySource(ID.aircraft), emptySource(ID.selection)]
+                       emptySource(ID.sats), emptySource(ID.satTrack), emptySource(ID.aircraft), emptySource(ID.iss),
+                       emptySource(ID.selection)]
         sources.forEach { style.addSource($0) }
         func src(_ id: String) -> MLNShapeSource { sources.first { $0.identifier == id }! }
         let anchor = style.layer(withIdentifier: "place-country")
@@ -204,6 +213,30 @@ final class MapRenderer: NSObject {
         sats.circleOpacity = NSExpression(format: "TERNARY(station == YES, 1, 0.5)")
         add(sats)
 
+        // ISS: always-visible highlight (pulsing ring + station glyph + label), moved every frame.
+        let issRing = MLNCircleStyleLayer(identifier: "ew-iss-ring", source: src(ID.iss))
+        issRing.circleColor = NSExpression(forConstantValue: UIColor(hex: "#9FE8FF", alpha: 0.10))
+        issRing.circleStrokeColor = NSExpression(forConstantValue: UIColor(hex: "#9FE8FF"))
+        issRing.circleStrokeWidth = NSExpression(forConstantValue: 1.2)
+        issRing.circleStrokeOpacity = NSExpression(forConstantValue: 0.6)
+        issRing.circleRadius = NSExpression(forConstantValue: 14)
+        add(issRing)
+        let issIcon = MLNSymbolStyleLayer(identifier: "ew-iss-icon", source: src(ID.iss))
+        issIcon.iconImageName = NSExpression(forConstantValue: "iss")
+        issIcon.iconAllowsOverlap = NSExpression(forConstantValue: true)
+        issIcon.iconIgnoresPlacement = NSExpression(forConstantValue: true)
+        issIcon.text = NSExpression(forConstantValue: "ISS")
+        issIcon.textFontNames = NSExpression(forConstantValue: ["Noto Sans Regular"])
+        issIcon.textFontSize = NSExpression(forConstantValue: 11.5)
+        issIcon.textColor = NSExpression(forConstantValue: UIColor(hex: "#CFF6FF"))
+        issIcon.textHaloColor = NSExpression(forConstantValue: UIColor(hex: "#03060C", alpha: 0.9))
+        issIcon.textHaloWidth = NSExpression(forConstantValue: 1.4)
+        issIcon.textOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: 1.6)))
+        issIcon.textAnchor = NSExpression(forConstantValue: "top")
+        issIcon.textAllowsOverlap = NSExpression(forConstantValue: true)
+        issIcon.textIgnoresPlacement = NSExpression(forConstantValue: true)
+        add(issIcon)
+
         // Aircraft (above satellites): rotated plane glyphs, callsign labels from zoom 7.
         let planes = MLNSymbolStyleLayer(identifier: "ew-aircraft-icon", source: src(ID.aircraft))
         planes.iconImageName = NSExpression(format: "TERNARY(g == YES, 'plane-ground', 'plane')")
@@ -268,6 +301,7 @@ final class MapRenderer: NSObject {
         visibility("ew-naval", L.isEffective(.sdk_naval))
         visibility("ew-sats", L.isEffective(.satellites))
         visibility("ew-sat-track", L.isEffective(.satellites))
+        visibility("ew-iss", L.isEffective(.satellites))
         visibility("ew-quakes", L.isEffective(.earthquakes))
         visibility("ew-incidents", L.isEffective(.global_incidents))
         visibility("ew-channels", L.isEffective(.live_news))
@@ -433,18 +467,63 @@ final class MapRenderer: NSObject {
             (style.source(withIdentifier: ID.terminator) as? MLNShapeSource)?.shape = FeatureFactory.polyline(Terminator.line(at: now), attrs: [:])
         }
 
+        // ISS highlight: re-placed every frame (one feature), so it glides smoothly at any zoom.
+        if model.layers.isEffective(.satellites), let field = model.data.satellites,
+           let e = field.entry(norad: SatelliteField.issNorad), let g = try? e.propagator.geodetic(at: now) {
+            let feature = FeatureFactory.point(g.point, attrs: ["k": "s", "id": SatelliteField.issNorad])
+            (style.source(withIdentifier: ID.iss) as? MLNShapeSource)?.shape = MLNShapeCollectionFeature(shapes: [feature])
+            issVisible = true
+            if let ring = style.layer(withIdentifier: "ew-iss-ring") as? MLNCircleStyleLayer, model.framePlan.interpolate {
+                let phase = (t / 2.4).truncatingRemainder(dividingBy: 1)
+                ring.circleRadius = NSExpression(forConstantValue: 10 + phase * 12)
+                ring.circleStrokeOpacity = NSExpression(forConstantValue: 0.75 * (1 - phase))
+            }
+        } else if issVisible {
+            issVisible = false
+            (style.source(withIdentifier: ID.iss) as? MLNShapeSource)?.shape = MLNShapeCollectionFeature(shapes: [])
+        }
+
         // Selection halo follows the selected object.
         if let p = selectionPoint(now: now) {
             (style.source(withIdentifier: ID.selection) as? MLNShapeSource)?.shape = MLNShapeCollectionFeature(shapes: [FeatureFactory.point(p, attrs: [:])])
             if model.followSelection, !model.conditions.isInteracting {
                 mapView.setCenter(CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon), animated: false)
             }
+            // On the globe, tell the UI when the selected object has gone round the far side (≤ 4 Hz).
+            if t - lastOcclusionCheck > 0.25 {
+                lastOcclusionCheck = t
+                let hidden = model.projection == .globe && !model.followSelection
+                    && mapView.isCoordinateOccluded(CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon))
+                if model.selectionOccluded != hidden { model.selectionOccluded = hidden }
+            }
         } else {
             (style.source(withIdentifier: ID.selection) as? MLNShapeSource)?.shape = MLNShapeCollectionFeature(shapes: [])
         }
 
+        // Idle spin: the globe turns slowly while nobody touches it.
+        let spinInputs = GlobeSpin.Inputs(globe: model.projection == .globe && model.loadedProjection == .globe,
+                                          idleFor: Date().timeIntervalSince(model.lastActivity), zoom: zoom,
+                                          hasSelection: model.selection != nil, reduceMotion: model.conditions.reduceMotion,
+                                          foreground: model.conditions.isForeground,
+                                          interacting: model.conditions.isInteracting || model.showOnboarding)
+        if GlobeSpin.shouldSpin(spinInputs) {
+            let dt = isSpinning ? t - lastSpinTick : 0
+            isSpinning = true
+            lastSpinTick = t
+            if dt > 0 {
+                let c = mapView.centerCoordinate
+                mapView.setCenter(CLLocationCoordinate2D(latitude: c.latitude, longitude: GlobeSpin.step(lon: c.longitude, dt: dt)), animated: false)
+            }
+            anyMotion = true
+        } else if isSpinning {
+            isSpinning = false
+        }
+
         model.setHasMotion(anyMotion || model.selection != nil)
     }
+
+    /// A touch or a fly-to: stop turning now (the next idle period restarts it).
+    func stopSpin() { isSpinning = false }
 
     func selectionPoint(now: Date) -> GeoPoint? {
         guard let model, let sel = model.selection else { return nil }
@@ -469,7 +548,9 @@ final class MapRenderer: NSObject {
     func select(at point: CGPoint) -> Selection? {
         guard let mapView else { return nil }
         let rect = CGRect(x: point.x - 18, y: point.y - 18, width: 36, height: 36)
+        // Never pick something on the far side of the globe.
         let feats = mapView.visibleFeatures(in: rect, styleLayerIdentifiers: Self.tappable)
+            .filter { !mapView.isCoordinateOccluded($0.coordinate) }
         // Prefer the feature nearest to the finger.
         let sorted = feats.sorted {
             let a = mapView.convert($0.coordinate, toPointTo: mapView), b = mapView.convert($1.coordinate, toPointTo: mapView)

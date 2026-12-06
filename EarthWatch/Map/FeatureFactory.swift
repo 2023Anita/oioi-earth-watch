@@ -134,6 +134,23 @@ enum Glyphs {
         }
     }
 
+    /// Space station seen from above: truss with two pairs of solar wings around a pressurised module.
+    static func station() -> UIImage {
+        let size = CGSize(width: 30, height: 22)
+        return UIGraphicsImageRenderer(size: size).image { ctx in
+            let cg = ctx.cgContext
+            cg.setShadow(offset: .zero, blur: 4, color: UIColor(hex: "#9FE8FF").withAlphaComponent(0.9).cgColor)
+            UIColor(hex: "#DDF7FF").setFill()
+            UIBezierPath(roundedRect: CGRect(x: 2, y: 10, width: 26, height: 2), cornerRadius: 1).fill()        // truss
+            UIBezierPath(roundedRect: CGRect(x: 12, y: 7, width: 6, height: 8), cornerRadius: 1.5).fill()     // module
+            UIColor(hex: "#7FC8FF").setFill()
+            for x in [3.0, 8.0, 18.0, 23.0] {                                                                // solar wings
+                UIBezierPath(rect: CGRect(x: x, y: 2, width: 4, height: 7)).fill()
+                UIBezierPath(rect: CGRect(x: x, y: 13, width: 4, height: 7)).fill()
+            }
+        }
+    }
+
     static func camera() -> UIImage { symbolBadge("video.fill", tint: UIColor(hex: "#B8C4D6")) }
     static func broadcast() -> UIImage { symbolBadge("dot.radiowaves.forward", tint: UIColor(hex: "#FF7A8A")) }
 

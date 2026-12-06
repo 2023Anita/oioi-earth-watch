@@ -7,9 +7,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "EarthWatch")
 PAT = re.compile(r'\bLF?\(\s*"([a-zA-Z0-9_.]+)"')
 # Keys also travel as plain literals (ternaries, tuples, errorKey); match known namespaces.
-NAMESPACES = ("a11y", "about", "app", "camera", "card", "common", "favorites", "flights", "geo", "home",
-              "incident", "layer", "layers", "map", "naval", "nav", "news", "quake", "regions", "sat", "saved", "search",
-              "settings", "ship", "status", "time")
+NAMESPACES = ("a11y", "about", "app", "camera", "card", "chip", "common", "favorites", "flights", "geo", "hint", "home",
+              "incident", "layer", "layers", "map", "naval", "nav", "news", "onboarding", "quake", "regions", "sat", "saved",
+              "search", "settings", "ship", "status", "time", "toast")
 LIT = re.compile(r'"((?:%s)\.[a-zA-Z0-9_.]*[a-zA-Z0-9_])"' % "|".join(NAMESPACES))
 
 LAYERS = ["maritime", "sdk_sea", "sdk_naval", "satellites", "flights", "sdk_air", "earthquakes", "global_incidents",
@@ -27,6 +27,10 @@ DYNAMIC = (
     + [f"incident.root.{r}" for r in ["diplomacy", "aid", "concession", "investigation", "dispute", "threat",
                                       "protest", "forcePosture", "reduceRelations", "coercion", "violence", "other"]]
     + [f"search.kind.{k}" for k in ["vessel", "satellite", "aircraft", "quake", "incident", "camera", "channel", "place"]]
+    # QuickLayerChips: "chip.<layer>"; LayerHint.key (EarthWatchCore/Globe.swift)
+    + [f"chip.{l}" for l in ["earthquakes", "flights", "satellites", "maritime", "cctv"]]
+    + ["hint.ships.baltic", "hint.aircraft.zoomIn", "hint.cameras.zoomIn", "hint.satellites.unavailable", "hint.offline",
+       "flights.notice.quotaOut", "flights.notice.rateLimited"]
 )
 
 

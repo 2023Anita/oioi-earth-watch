@@ -356,8 +356,10 @@ public enum NearbyPlanner {
         let km = corners.map { GeoMath.distanceKm(c, $0) }.max() ?? 0
         let nm = km / 1.852
         guard nm.isFinite, nm <= maxViewRadiusNm else { return nil }
-        return NearbyQuery(center: GeoPoint(lat: (c.lat * 1000).rounded() / 1000, lon: (c.lon * 1000).rounded() / 1000),
-                           radiusNm: max(5, min(maxRadiusNm, Int(nm.rounded(.up)))))
+        // The centre is rounded to 0.1° (≈ 11 km, coarse) so a map centred on the user's own position
+        // never sends a precise location; the radius grows by 5 NM to cover the rounding.
+        return NearbyQuery(center: GeoPoint(lat: (c.lat * 10).rounded() / 10, lon: (c.lon * 10).rounded() / 10),
+                           radiusNm: max(5, min(maxRadiusNm, Int(nm.rounded(.up)) + 5)))
     }
 
     /// Does the circle already fetched cover most of the new one? (Then a camera move needs no request.)

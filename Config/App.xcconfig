@@ -6,8 +6,8 @@
 
 EW_API_BASE_URL =
 
-// YES only when project.yml pins a MapLibre globe build (see README "3D globe"); otherwise the 3D/2D
-// controls are hidden because the stable renderer always draws Mercator.
-EW_GLOBE_ENABLED = NO
+// YES while project.yml pins a MapLibre globe build (2026.11.2-globe since build 7). With a stable
+// MapLibre (7.x) set NO: the 3D/2D controls are hidden because the stable renderer always draws Mercator.
+EW_GLOBE_ENABLED = YES
 
 #include? "Secrets.xcconfig"

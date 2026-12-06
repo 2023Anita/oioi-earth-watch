@@ -10,7 +10,8 @@ final class LocalizationTests: XCTestCase {
         for lang in AppLanguages.all {
             let path = try XCTUnwrap(bundle.path(forResource: lang, ofType: "lproj"), "missing \(lang).lproj")
             let b = try XCTUnwrap(Bundle(path: path))
-            for key in ["layers.title", "layer.maritime.title", "saved.title", "regions.recent", "about.disclaimer", "layer.flights.title", "flights.notice.zoomIn"] {
+            for key in ["layers.title", "layer.maritime.title", "saved.title", "regions.recent", "about.disclaimer", "layer.flights.title", "flights.notice.zoomIn",
+                        "chip.flights", "hint.ships.baltic", "onboarding.1.body", "map.myLocation", "toast.globeFellBack"] {
                 let v = b.localizedString(forKey: key, value: "§", table: nil)
                 XCTAssertNotEqual(v, "§", "\(lang) lacks \(key)")
                 XCTAssertNotEqual(v, key, "\(lang) lacks \(key)")
@@ -24,6 +25,12 @@ final class LocalizationTests: XCTestCase {
             let b = try XCTUnwrap(bundle.path(forResource: lang, ofType: "lproj").flatMap(Bundle.init(path:)))
             XCTAssertEqual(b.localizedString(forKey: "CFBundleDisplayName", value: nil, table: "InfoPlist"), expected)
         }
+        for lang in AppLanguages.all {
+            let b = try XCTUnwrap(bundle.path(forResource: lang, ofType: "lproj").flatMap(Bundle.init(path:)))
+            let v = b.localizedString(forKey: "NSLocationWhenInUseUsageDescription", value: "§", table: "InfoPlist")
+            XCTAssertNotEqual(v, "§", "\(lang) lacks the location purpose string")
+        }
+        XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: "NSLocationWhenInUseUsageDescription"))
     }
 
     func testFormatStringsAcceptArguments() {
@@ -32,6 +39,8 @@ final class LocalizationTests: XCTestCase {
         XCTAssertFalse(LF("regions.recent", 3).isEmpty)
         XCTAssertFalse(LF("card.source", "USGS").isEmpty)
         XCTAssertTrue(LF("flights.search.find", "CCA981").contains("CCA981"))
+        XCTAssertTrue(LF("toast.flightNotFound", "CA981").contains("CA981"))
+        XCTAssertTrue(LF("hint.offline", "USGS").contains("USGS"))
     }
 
     func testConfigNeverShipsPlaceholders() {

@@ -25,7 +25,7 @@ struct SettingsList: View {
         List {
             Section(L("settings.map")) {
                 if AppConfig.current.globeEnabled {
-                    Picker(L("settings.projection"), selection: $model.projection) {
+                    Picker(L("settings.projection"), selection: Binding(get: { model.projection }, set: { model.userSetProjection($0) })) {
                         Text(L("settings.projection.globe")).tag(Projection.globe)
                         Text(L("settings.projection.flat")).tag(Projection.flat)
                     }
@@ -46,6 +46,11 @@ struct SettingsList: View {
                 Button(L("settings.refresh")) { model.data.refreshAll(); Haptics.toggle() }
             }
             Section {
+                Button(L("settings.showGuide")) {
+                    model.showSettings = false
+                    model.showSaved = false
+                    model.showOnboarding = true
+                }
                 NavigationLink(L("about.title")) { AboutView() }
                 Link(L("settings.privacy"), destination: URL(string: "https://2023anita.github.io/oioi-earth-watch/privacy.html")!)
                 Link(L("settings.support"), destination: URL(string: "https://2023anita.github.io/oioi-earth-watch/support.html")!)
@@ -105,6 +110,8 @@ struct AboutView: View {
         let list: [(String, String)] = [
             ("USGS Earthquake Hazards Program", "earthquake.usgs.gov · public domain (U.S. Government)"),
             ("CelesTrak", "celestrak.org · orbital elements (GP/TLE), positions computed on device"),
+            ("SatNOGS DB", "db.satnogs.org · fallback orbital elements when CelesTrak is unreachable · CC BY-SA 4.0"),
+            ("Where the ISS at?", "wheretheiss.at · ISS orbital elements (fallback)"),
             ("Fintraffic Digitraffic", "meri.digitraffic.fi · AIS open data (Baltic Sea), CC BY 4.0"),
             ("GDELT Project", "gdeltproject.org · event records; links to original publishers"),
             ("adsb.lol", "api.adsb.lol · live aircraft positions (ADS-B) and routes, read directly by the app · © adsb.lol contributors, ODbL 1.0 (opendatacommons.org/licenses/odbl/1-0/)"),

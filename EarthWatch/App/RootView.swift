@@ -1,8 +1,9 @@
-// OiOi Earth Watch · root layout. iPhone: map + glass drawer + floating card.
-// iPad / wide landscape: map + leading glass sidebar (split), card floats beside it.
+// OiOi Earth Watch · root layout. iPhone: map + quick chips + glass drawer + floating card.
+// iPad / wide landscape: map + leading glass sidebar (split), chips over the map, card floats beside it.
 // Copyright (c) 2026 Lixin Yin. MIT License.
 
 import SwiftUI
+import UIKit
 import EarthWatchCore
 
 struct RootView: View {
@@ -19,77 +20,205 @@ struct RootView: View {
                     .accessibilityLabel(L("a11y.map"))
                     .accessibilityHint(L("a11y.map.hint"))
 
+                if !model.mapReady { MapLaunchPlaceholder().transition(.opacity).zIndex(30) }
+
                 if wide {
                     HStack(alignment: .top, spacing: 12) {
                         SidebarView()
                             .frame(width: 380)
                             .padding(.leading, 12)
-                        Spacer(minLength: 0)
-                        VStack(spacing: 12) {
-                            MapControls()
+                        VStack(alignment: .leading, spacing: 10) {
+                            QuickLayerChips()
+                            MapNoticeBanner().frame(maxWidth: 460)
                             Spacer()
                         }
-                        .padding(.trailing, 16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        MapControls()
+                            .padding(.trailing, 16)
                     }
                     .padding(.top, 8)
                     .padding(.bottom, 12)
-                    FlightBanner().padding(.top, 14).padding(.leading, 392)
                 } else {
                     VStack(spacing: 0) {
-                        HStack(alignment: .top) {
-                            TopBar()
-                            Spacer(minLength: 8)
+                        HStack(alignment: .top, spacing: 8) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                TopBar()
+                                QuickLayerChips()
+                                MapNoticeBanner()
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             MapControls()
                         }
                         .padding(.horizontal, DS.Spacing.page)
                         .padding(.top, 4)
-                        FlightBanner().padding(.top, 10)
                         Spacer()
                     }
                     DrawerView()
                 }
 
                 if let sel = model.selection {
-                    DetailCard(selection: sel)
-                        .frame(maxWidth: wide ? 420 : .infinity)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: wide ? .bottomTrailing : .bottom)
-                        .padding(wide ? 16 : 8)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                        .id(sel.id)
-                        .zIndex(10)
+                    VStack(spacing: 8) {
+                        if model.selectionOccluded { OccludedPill() }
+                        DetailCard(selection: sel)
+                            .id(sel.id)
+                    }
+                    .frame(maxWidth: wide ? 420 : .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: wide ? .bottomTrailing : .bottom)
+                    .padding(wide ? 16 : 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(10)
+                }
+
+                if model.showOnboarding {
+                    OnboardingView()
+                        .transition(.opacity)
+                        .zIndex(40)
                 }
             }
             .animation(DS.Motion.card, value: model.selection)
+            .animation(DS.Motion.gentle, value: model.selectionOccluded)
         }
         .sheet(isPresented: $model.showLayers) { LayersPanel().presentationDetents([.large]).presentationBackground(.clear) }
         .sheet(isPresented: $model.showSearch) { SearchView().presentationDetents([.large]) }
         .sheet(isPresented: $model.showSaved) { SavedView().presentationDetents([.medium, .large]) }
         .sheet(isPresented: $model.showSettings) { SettingsView().presentationDetents([.large]) }
+        .onChange(of: model.location.state) { _, s in
+            if s == .denied { model.show(.locationDenied); model.location.clearError() }
+            if s == .failed { model.show(.locationFailed); model.location.clearError() }
+        }
+        .task {
+            // Never leave the launch placeholder up if the style is slow (offline cold start).
+            try? await Task.sleep(for: .seconds(8))
+            if !model.mapReady { withAnimation(DS.Motion.gentle) { model.mapReady = true } }
+        }
         .environment(\.layoutDirection, AppLanguages.isRTL(Bundle.main.preferredLocalizations.first ?? "en") ? .rightToLeft : .leftToRight)
     }
 }
 
-/// Gentle one-line notice over the map for the aircraft layer (zoom in · slowed · paused · busy).
-struct FlightBanner: View {
+/// One notice over the map, most important first: a short toast, else why an enabled layer is empty
+/// (with a one-tap fix where there is one), else the aircraft allowance being slowed.
+struct MapNoticeBanner: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         Group {
-            if let n = model.flights.notice {
-                HStack(spacing: 8) {
-                    Image(systemName: n.symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(hex: "#FFCF6E"))
-                    Text(L(n.key)).font(.system(size: 12.5, weight: .medium)).lineLimit(2).multilineTextAlignment(.leading)
-                }
-                .padding(.horizontal, 14).padding(.vertical, 9)
-                .glass(18)
-                .padding(.horizontal, 24)
-                .transition(.move(edge: .top).combined(with: .opacity))
-                .accessibilityElement(children: .combine)
-                .id(n)
+            if let t = model.toast {
+                toast(t).id("t-\(String(describing: t))")
+            } else if let h = model.layerHint {
+                hint(h).id("h-\(String(describing: h))")
+            } else if model.flights.notice == .quotaLow {
+                bubble(symbol: "tortoise.fill", text: L("flights.notice.quotaLow"), action: nil, close: nil).id("q")
             }
         }
-        .animation(DS.Motion.gentle, value: model.flights.notice)
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .animation(DS.Motion.gentle, value: model.toast)
+        .animation(DS.Motion.gentle, value: model.layerHint)
         .dynamicTypeSize(...DS.TypeCap.controls)
+    }
+
+    private func toast(_ t: Toast) -> some View {
+        switch t {
+        case .globeFellBack:
+            return bubble(symbol: "globe", text: L("toast.globeFellBack"), action: nil, close: { model.toast = nil })
+        case .locationDenied:
+            return bubble(symbol: "location.slash", text: L("toast.locationDenied"), action: {
+                if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) }
+            }, close: { model.toast = nil })
+        case .locationFailed:
+            return bubble(symbol: "location.slash", text: L("toast.locationFailed"), action: nil, close: { model.toast = nil })
+        case .flightNotFound(let name):
+            return bubble(symbol: "airplane", text: LF("toast.flightNotFound", name), action: nil, close: { model.toast = nil })
+        }
+    }
+
+    private func hint(_ h: LayerHint) -> some View {
+        let text: String
+        if case .offline(let id) = h { text = LF("hint.offline", L(LayerCatalog.spec(id).titleKey)) } else { text = L(h.key) }
+        return bubble(symbol: symbol(h), text: text, action: h.actionable ? { model.perform(h) } : nil, close: { model.dismiss(h) })
+    }
+
+    private func symbol(_ h: LayerHint) -> String {
+        switch h {
+        case .shipsBalticOnly: return "ferry.fill"
+        case .aircraftZoomIn, .camerasZoomIn: return "plus.magnifyingglass"
+        case .aircraftQuotaOut: return "moon.zzz.fill"
+        case .aircraftBusy: return "hourglass"
+        case .satellitesUnavailable: return "dot.radiowaves.left.and.right"
+        case .offline: return "wifi.exclamationmark"
+        }
+    }
+
+    private func bubble(symbol: String, text: String, action: (() -> Void)?, close: (() -> Void)?) -> some View {
+        HStack(spacing: 8) {
+            Button { action?() } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(hex: "#FFCF6E"))
+                    Text(text).font(.system(size: 12.5, weight: .medium)).lineLimit(2).multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if action != nil {
+                        Image(systemName: "chevron.forward").font(.system(size: 11, weight: .bold)).foregroundStyle(DS.Colors.cyan)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(action == nil)
+            if let close {
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(DS.Colors.text3)
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("common.close"))
+            }
+        }
+        .padding(.leading, 12).padding(.trailing, close == nil ? 12 : 4).padding(.vertical, 7)
+        .glass(18, interactive: action != nil)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// The selected object went round the far side of the globe: one tap turns the planet back to it.
+struct OccludedPill: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        Button { model.turnToSelection() } label: {
+            Label(L("map.occluded"), systemImage: "arrow.uturn.backward.circle")
+                .font(.system(size: 13, weight: .semibold))
+                .padding(.horizontal, 14).frame(height: 34)
+                .glass(17, interactive: true)
+        }
+        .buttonStyle(.plain)
+        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+    }
+}
+
+/// Shown until the map style has loaded: a softly breathing planet instead of a blank screen.
+struct MapLaunchPlaceholder: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var breathe = false
+
+    var body: some View {
+        ZStack {
+            DS.Colors.ink.ignoresSafeArea()
+            Circle()
+                .fill(RadialGradient(colors: [Color(hex: "#123150"), Color(hex: "#071425"), Color(hex: "#03060C")],
+                                     center: .init(x: 0.38, y: 0.35), startRadius: 4, endRadius: 190))
+                .frame(width: 300, height: 300)
+                .overlay(Circle().strokeBorder(Color(hex: "#5FE3F0").opacity(0.25), lineWidth: 1))
+                .shadow(color: Color(hex: "#5FE3F0").opacity(breathe ? 0.35 : 0.12), radius: breathe ? 40 : 18)
+                .scaleEffect(breathe ? 1.0 : 0.97)
+                .shimmering()
+            VStack {
+                Spacer()
+                ProgressView().tint(.white.opacity(0.7)).padding(.bottom, 120)
+            }
+        }
+        .accessibilityLabel(L("layers.status.loading"))
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { breathe = true }
+        }
         .allowsHitTesting(false)
     }
 }

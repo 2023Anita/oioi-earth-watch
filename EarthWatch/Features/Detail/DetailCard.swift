@@ -275,7 +275,7 @@ struct AircraftDetail: View {
                 ("card.heading", a.trackDeg.map(Fmt.degrees) ?? "–"),
             ])
             .padding(.top, 12)
-            CardActions(favorite: nil,
+            CardActions(favorite: Favorite(kind: .aircraft, refId: AppModel.favoriteRef(for: a), title: a.displayName, lat: nil, lon: nil),
                         shareText: "\(a.displayName) — \(Fmt.coordinate(a.point)) · OiOi Earth Watch",
                         follow: { model.followSelection.toggle() })
             CardFoot(lines: [
@@ -336,6 +336,7 @@ struct SatelliteDetail: View {
                 CardHeader(symbol: "dot.radiowaves.left.and.right", tint: Color(hex: "#BDB3FF"), title: entry.tle.name,
                            subtitle: L("sat.group.\(entry.group.rawValue)"), close: close)
                 HStack(spacing: 6) {
+                    if entry.tle.noradId == SatelliteField.issNorad { Pill(text: L("sat.iss.crewed"), symbol: "person.2.fill") }
                     Pill(text: L("sat.computed"), live: true)
                     Pill(text: LF("sat.period", Fmt.decimal(entry.tle.periodMinutes, digits: 0)))
                 }
@@ -351,7 +352,7 @@ struct SatelliteDetail: View {
                             follow: { model.followSelection.toggle() })
                 CardFoot(lines: [
                     "NORAD \(entry.tle.noradId) · COSPAR \(entry.tle.intlDesignator)",
-                    LF("sat.elementsEpoch", Fmt.dateTime(entry.tle.epochDate)) + " · CelesTrak",
+                    LF("sat.elementsEpoch", Fmt.dateTime(entry.tle.epochDate)) + " · " + (model.data.status[.satellites]?.source ?? SourceName.celestrak),
                 ])
             }
         }

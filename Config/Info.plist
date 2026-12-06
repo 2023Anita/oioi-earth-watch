@@ -45,6 +45,10 @@
 	<string>$(EW_API_BASE_URL)</string>
 	<key>EWGlobeEnabled</key>
 	<string>$(EW_GLOBE_ENABLED)</string>
+	<!-- "My location" button: When In Use only, used on the device to centre the map; never uploaded.
+	     Localised in Resources/InfoPlist.xcstrings (16 languages). -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your location is used only on this device to centre the map on where you are. It is never uploaded or stored.</string>
 	<!-- ProMotion: allow > 60 Hz on iPhone (MLNMapView.preferredFramesPerSecond up to 120). -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>

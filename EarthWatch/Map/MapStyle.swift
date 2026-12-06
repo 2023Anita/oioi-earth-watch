@@ -35,6 +35,16 @@ enum MapStyle {
             "version": 8,
             "name": "OiOi Earth Watch Night",
             "projection": ["type": projection == .globe ? "globe" : "mercator"],
+            // Atmosphere glow around the globe (ignored by renderers without sky support and on Mercator).
+            "sky": [
+                "sky-color": "#06101E",
+                "horizon-color": "#1B4A6E",
+                "fog-color": "#03060C",
+                "sky-horizon-blend": 0.6,
+                "horizon-fog-blend": 0.5,
+                "fog-ground-blend": 0.9,
+                "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.85, 4, 0.6, 7, 0],
+            ],
             "glyphs": glyphs,
             "sources": [
                 "night": ["type": "raster", "tiles": [gibsNight], "tileSize": 256, "maxzoom": 8,

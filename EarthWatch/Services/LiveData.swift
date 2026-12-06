@@ -116,6 +116,8 @@ final class LiveData {
 
     /// Refresh interval. Direct mode polls Digitraffic no faster than every 30 s.
     private func interval(_ id: LayerID) -> TimeInterval {
+        // Satellites from a fallback list (CelesTrak unreachable): try CelesTrak again within the hour.
+        if id == .satellites, let src = status[.satellites]?.source, !src.hasPrefix(SourceName.celestrak) { return 3600 }
         let every = LayerCatalog.spec(id).refresh ?? 3600
         return serverEnabled ? every : max(every, id == .maritime || id == .sdk_naval ? 30 : every)
     }

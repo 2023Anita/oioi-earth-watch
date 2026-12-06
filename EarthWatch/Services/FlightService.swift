@@ -100,11 +100,58 @@ final class FlightService {
         }
     }
 
+    // MARK: disk cache (cold start shows the last answer at once, if it is only a few minutes old)
+
+    private struct Snapshot: Codable, Sendable { var savedAt: Date; var aircraft: [Aircraft] }
+    private static let cacheMaxAge: TimeInterval = 180
+    @ObservationIgnored private var lastCacheWrite = Date.distantPast
+    nonisolated private static var cacheURL: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("snapshots/aircraft-nearby.json")
+    }
+
+    private func restoreCache() {
+        guard nearby.isEmpty, let d = try? Data(contentsOf: Self.cacheURL),
+              let s = try? APIDecoder.make().decode(Snapshot.self, from: d),
+              Date().timeIntervalSince(s.savedAt) < Self.cacheMaxAge else { return }
+        nearby = Dictionary(s.aircraft.map { ($0.hex, $0) }, uniquingKeysWith: { $0.time >= $1.time ? $0 : $1 })
+        version += 1
+    }
+
+    private func writeCache() {
+        guard Date().timeIntervalSince(lastCacheWrite) > 60 else { return }
+        lastCacheWrite = Date()
+        let snap = Snapshot(savedAt: Date(), aircraft: Array(nearby.values))
+        let url = Self.cacheURL
+        Task.detached(priority: .utility) {
+            guard let d = try? APIDecoder.makeEncoder().encode(snap) else { return }
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? d.write(to: url, options: .atomic)
+        }
+    }
+
+    /// A favourite flight: callsign (looked up like a search) or "hex:<icao>".
+    func find(favoriteRef ref: String) async -> FlightLookupResult {
+        if ref.hasPrefix("hex:") {
+            let hex = String(ref.dropFirst(4)).lowercased()
+            if let a = aircraft(hex) { return .found(a) }
+            if let b = backoffUntil, b > Date() { return .rateLimited }
+            quota.roll(now: Date())
+            guard quota.allowsUserSearch else { return .quotaOut }
+            do {
+                let r = try await request { try await $0.lookup(.hex(hex)) }
+                if let a = r.aircraft.first(where: { $0.hex == hex }) { return .found(a) }
+                return .notFound
+            } catch ADSBError.rateLimited(_) { return .rateLimited } catch { return .offline }
+        }
+        return await lookup(ref)
+    }
+
     // MARK: inputs from the app
 
     func setLayerOn(_ on: Bool) {
         guard on != layerOn else { return }
         layerOn = on
+        if on { restoreCache() }
         if !on {
             nearby = [:]
             lastNearbyQuery = nil
@@ -174,6 +221,24 @@ final class FlightService {
 
     /// Explicit user search: tries each candidate (callsign / registration / hex) until one is live.
     func lookup(_ text: String) async -> FlightLookupResult {
+        let typed = text.uppercased().filter { !$0.isWhitespace }
+        // Same text within two minutes (search-as-you-type, favourites): answer from memory.
+        if let hit = lookupCache[typed], Date().timeIntervalSince(hit.at) < 120 {
+            if case .found(let a) = hit.result { return .found(aircraft(a.hex) ?? a) }
+            return hit.result
+        }
+        let result = await lookupUncached(text)
+        if result == .notFound { lookupCache[typed] = (Date(), result) }
+        if case .found = result { lookupCache[typed] = (Date(), result) }
+        return result
+    }
+
+    @ObservationIgnored private var lookupCache: [String: (at: Date, result: FlightLookupResult)] = [:]
+
+    /// Search-as-you-type may ask on its own only while the allowance is comfortable.
+    var allowsAutoLookup: Bool { quota.level == .normal && (backoffUntil.map { $0 < Date() } ?? true) }
+
+    private func lookupUncached(_ text: String) async -> FlightLookupResult {
         let typed = text.uppercased().filter { !$0.isWhitespace }
         if let hit = nearby.values.first(where: { $0.callsign?.uppercased() == typed || $0.registration?.uppercased() == typed }) {
             return .found(hit)
@@ -292,6 +357,7 @@ final class FlightService {
             nearby = next
             nearbyUpdatedAt = Date()
             nearbyFailed = false
+            writeCache()
             if let hex = trackedHex, let a = next[hex] { updateTracked(a, at: Date()) }
             version += 1
         } catch {
