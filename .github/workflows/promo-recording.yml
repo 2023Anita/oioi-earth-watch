@@ -1,0 +1,85 @@
+# Promo screen recordings (promo branch only; never touches main or App Store builds).
+# Records short simulator clips with `simctl io recordVideo`. Artifact "promo-clips".
+name: Promo recording
+
+on:
+  push:
+    branches: [promo]
+  workflow_dispatch:
+
+jobs:
+  record:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: brew install xcodegen && xcodegen generate
+      - name: Build (Debug, simulator)
+        run: |
+          set -o pipefail
+          xcodebuild build -project EarthWatch.xcodeproj -scheme EarthWatch -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO 2>&1 | tee build.log | grep -E "error:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: Simulator
+        run: |
+          pick() {
+            for name in "$@"; do
+              id=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys;n=sys.argv[1];print(next((d['identifier'] for d in json.load(sys.stdin)['devicetypes'] if d['name']==n),''))" "$name")
+              if [ -n "$id" ]; then echo "$id"; return; fi
+            done
+          }
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS'];r.sort(key=lambda x:[int(p) for p in x['version'].split('.')]);print(r[-1]['identifier'])")
+          PHONE=$(pick "iPhone 17 Pro" "iPhone 17" "iPhone 16 Pro")
+          echo "PHONE_UDID=$(xcrun simctl create Promo-iPhone "$PHONE" "$RT")" >> "$GITHUB_ENV"
+      - name: Record clips
+        run: |
+          APP=build/DerivedData/Build/Products/Debug-iphonesimulator/EarthWatch.app
+          BID=com.oioiacademy.earthwatch
+          U=$PHONE_UDID
+          mkdir -p clips
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b
+          xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
+          xcrun simctl install "$U" "$APP"
+          to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          # warm-up launch so caches (style, satellites, quakes) exist
+          xcrun simctl launch "$U" "$BID" -ewScreenshot YES -ewLayers earthquakes,satellites,day_night < /dev/null; sleep 45
+          # name | lang | open | camera | layers | projection | spin | wait before rec (s) | rec length (s)
+          while IFS='|' read -r NAME LANG OPEN CAM LAYERS PROJ SPIN WAIT LEN; do
+            [ -z "$NAME" ] && continue
+            echo "::group::$NAME $(date +%T)"
+            to 60 xcrun simctl terminate "$U" "$BID" < /dev/null 2>/dev/null || true
+            ARGS=(-AppleLanguages "($LANG)" -AppleLocale "$LANG" -ewScreenshot YES -ewProjection "$PROJ" -ewLayers "$LAYERS" -ewPromoSpin "$SPIN")
+            [ "$OPEN" != "-" ] && ARGS+=(-ewOpen "$OPEN")
+            [ "$CAM" != "-" ] && ARGS+=(-ewCamera "$CAM")
+            [ "$OPEN" = "search" ] && ARGS+=(-ewQuery "BAW")
+            to 120 xcrun simctl launch --stdout="$PWD/clips/$NAME.log" --stderr="$PWD/clips/$NAME.log" "$U" "$BID" "${ARGS[@]}" < /dev/null || echo "launch timed out"
+            sleep "$WAIT"
+            xcrun simctl io "$U" recordVideo --codec=h264 --force "clips/$NAME.mp4" < /dev/null &
+            PID=$!
+            sleep "$LEN"
+            kill -INT $PID || true
+            ( sleep 30; kill -9 $PID 2>/dev/null ) & wait $PID || true
+            ls -la "clips/$NAME.mp4" || true; grep -E "^EW " "clips/$NAME.log" 2>/dev/null | head -5
+            echo "::endgroup::"
+          done <<'LIST'
+          01-globe-spin|en|-|25,105,1.35|earthquakes,satellites,maritime,day_night|globe|YES|20|16
+          02-quake|en|quake|10,120,1.45|earthquakes,day_night|globe|NO|4|20
+          03-flight|en|flight|51.47,-0.45,7.6|flights,day_night|globe|NO|12|40
+          04-iss|en|iss|0,0,1.45|satellites,day_night|globe|NO|3|26
+          05-baltic|en|-|59.6,21.5,5.6|maritime,day_night|globe|NO|25|12
+          06-toggle|en|toggle|35,20,1.45|earthquakes,satellites,day_night|globe|YES|4|26
+          07-cameras|en|-|51.505,-0.12,11.5|cctv,day_night|globe|NO|25|10
+          08-incidents|en|-|30,20,1.6|global_incidents,day_night|globe|YES|25|12
+          09-ar-home|ar|-|25,45,1.45|earthquakes,satellites,maritime,day_night|globe|YES|25|10
+          10-zh-home|zh-Hans|-|30,110,1.45|earthquakes,satellites,maritime,day_night|globe|YES|25|12
+          11-search|en|search|51.47,-0.45,7.6|flights,day_night|globe|NO|15|10
+          12-layers|zh-Hans|layers|30,110,1.45|earthquakes,satellites,day_night|globe|NO|12|8
+          LIST
+          ls -la clips
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: promo-clips, path: clips/, if-no-files-found: warn }
