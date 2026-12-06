@@ -38,7 +38,7 @@ struct SearchView: View {
             .scrollContentBackground(.hidden)
             .background(Color(hex: "#070B12"))
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L("search.placeholder"))
-            .searchFocused($focused)
+            .searchFocusedIfAvailable($focused)
             .navigationTitle(L("search.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common.close")) { dismiss() } } }
@@ -109,6 +109,18 @@ struct SearchView: View {
         case .camera: return "video.fill"
         case .channel: return "dot.radiowaves.forward"
         case .place: return "mappin.and.ellipse"
+        }
+    }
+}
+
+extension View {
+    /// `searchFocused` exists from iOS 18; on iOS 17 the field simply isn't focused automatically.
+    @ViewBuilder
+    func searchFocusedIfAvailable(_ binding: FocusState<Bool>.Binding) -> some View {
+        if #available(iOS 18.0, *) {
+            self.searchFocused(binding)
+        } else {
+            self
         }
     }
 }
