@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       steps:
-        description: "group,status | invite"
+        description: "group,status | status | invite | urls-check | urls-set"
         default: "group,status"
 
 jobs:
@@ -14,7 +14,14 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      STEPS: ${{ github.event.inputs.steps }}
     steps:
       - uses: actions/checkout@v4
       - run: pip3 install --quiet pyjwt cryptography requests
-      - run: python3 tools/asc_testflight.py "${{ github.event.inputs.steps }}"
+      - name: Run
+        run: |
+          case "$STEPS" in
+            urls-check) python3 tools/asc_urls.py check ;;
+            urls-set)   python3 tools/asc_urls.py set ;;
+            *)          python3 tools/asc_testflight.py "$STEPS" ;;
+          esac
