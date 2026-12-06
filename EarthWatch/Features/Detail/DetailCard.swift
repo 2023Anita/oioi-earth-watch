@@ -413,7 +413,8 @@ struct CameraDetail: View {
             base = u
         }
         var c = URLComponents(url: base, resolvingAgainstBaseURL: false)
-        c?.queryItems = (c?.queryItems ?? []) + [URLQueryItem(name: "t", value: String(Int(date.timeIntervalSince1970 / 60)))]
+        let items = (c?.queryItems ?? []) + [URLQueryItem(name: "t", value: String(Int(date.timeIntervalSince1970 / 60)))]
+        c?.queryItems = items
         return c?.url
     }
 
