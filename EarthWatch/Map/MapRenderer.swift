@@ -506,7 +506,7 @@ final class MapRenderer: NSObject {
                                           hasSelection: model.selection != nil, reduceMotion: model.conditions.reduceMotion,
                                           foreground: model.conditions.isForeground,
                                           interacting: model.conditions.isInteracting || model.showOnboarding)
-        if GlobeSpin.shouldSpin(spinInputs), !LaunchOptions.current.screenshot {
+        if GlobeSpin.shouldSpin(spinInputs), !LaunchOptions.current.screenshot || UserDefaults.standard.bool(forKey: "ewPromoSpin") {
             let dt = isSpinning ? t - lastSpinTick : 0
             isSpinning = true
             lastSpinTick = t

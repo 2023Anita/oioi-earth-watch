@@ -395,6 +395,29 @@ final class AppModel {
         case "settings": showSettings = true
         case "saved": showSaved = true
         case "iss": Task { @MainActor in try? await Task.sleep(for: .seconds(8)); self.showISS() }
+        // Promo recording only (promo branch): scripted moments for screen recordings.
+        case "quake": Task { @MainActor in
+            try? await Task.sleep(for: .seconds(10))
+            if let q = self.data.quakes.max(by: { ($0.mag ?? 0) < ($1.mag ?? 0) }) {
+                self.selectFromMap(.quake(q.id)); self.fly(to: GeoPoint(lat: q.lat, lon: q.lon), zoom: 3.2)
+            }
+        }
+        case "flight":
+            let c = o.camera.map { GeoPoint(lat: $0.lat, lon: $0.lon) }
+            Task { @MainActor in
+            for _ in 0..<12 {
+                try? await Task.sleep(for: .seconds(5))
+                let pick = self.flights.nearby.values.filter { $0.callsign != nil }.min { a, b in
+                    guard let c else { return false }
+                    return abs(a.point.lat - c.lat) + abs(a.point.lon - c.lon) < abs(b.point.lat - c.lat) + abs(b.point.lon - c.lon)
+                }
+                if let pick { print("EW promo follow \(pick.callsign ?? pick.hex)"); self.selectFromMap(.aircraft(pick.hex)); break }
+            }
+        }
+        case "toggle": Task { @MainActor in
+            try? await Task.sleep(for: .seconds(14)); self.userSetProjection(.flat)
+            try? await Task.sleep(for: .seconds(7)); self.userSetProjection(.globe)
+        }
         default: break
         }
     }

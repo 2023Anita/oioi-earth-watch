@@ -3,7 +3,7 @@ name: CI
 
 on:
   push:
-    branches: ["**"]
+    branches: ["**", "!promo"]
     tags-ignore: ["ios-v*"]
   pull_request:
   workflow_dispatch:
