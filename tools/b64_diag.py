@@ -29,10 +29,33 @@ def digest(b64):
     return hashlib.sha256(raw).hexdigest(), raw
 
 
-a, b = clean(os.getenv("IOS_DIST_P12_A", "")), clean(os.getenv("IOS_DIST_P12_B", ""))
+RAW_A, RAW_B = os.getenv("IOS_DIST_P12_A", ""), os.getenv("IOS_DIST_P12_B", "")
+
+
+def stats(name, v):
+    # Shape only (never content): helps tell how a browser/vault fill altered the value.
+    print(f"{name}: raw={len(v)} backslashes={v.count(chr(92))} newlines={v.count(chr(10))} cr={v.count(chr(13))} "
+          f"spaces={v.count(' ')} other_non_b64={len(re.sub(r'[A-Za-z0-9+/=]', '', v))}")
+
+
+def unescape(v):
+    # A value saved with literal escape sequences ("\n" as two characters) keeps the "n" after clean().
+    return re.sub(r"\\[nrt]", "", v)
+
+
+stats("A", RAW_A)
+stats("B", RAW_B)
+a, b = clean(RAW_A), clean(RAW_B)
 print(f"part lengths: A={len(a)} B={len(b)}")
 h, raw = digest(a + b)
 print(f"decoded sha256: {h}")
+if h != expected:
+    ua, ub = clean(unescape(RAW_A)), clean(unescape(RAW_B))
+    hh, rr = digest(ua + ub)
+    print(f"after removing literal escape sequences: A={len(ua)} B={len(ub)} sha256={hh}")
+    if hh == expected:
+        print("::warning::IOS_DIST_P12_A/B contained literal escape sequences (e.g. \\n); removed them")
+        a, b, h, raw = ua, ub, hh, rr
 if h != expected:
     found = None
     for which in ("A", "B"):
