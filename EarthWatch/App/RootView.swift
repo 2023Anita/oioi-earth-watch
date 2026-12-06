@@ -95,10 +95,10 @@ struct RootView: View {
             .onChange(of: AppLanguage.shared.code) { _, _ in updateInsets(wide: wide, safe: geo.safeAreaInsets) }
             .onAppear { updateInsets(wide: wide, safe: geo.safeAreaInsets) }
         }
-        .sheet(isPresented: $model.showLayers) { LayersPanel().presentationDetents([.large]).presentationBackground(.clear) }
-        .sheet(isPresented: $model.showSearch) { SearchView().presentationDetents([.large]) }
-        .sheet(isPresented: $model.showSaved) { SavedView().presentationDetents([.medium, .large]) }
-        .sheet(isPresented: $model.showSettings) { SettingsView().presentationDetents([.large]) }
+        .sheet(isPresented: $model.showLayers) { LayersPanel().presentationDetents([.large]).presentationBackground(.clear).appLanguage() }
+        .sheet(isPresented: $model.showSearch) { SearchView().presentationDetents([.large]).appLanguage() }
+        .sheet(isPresented: $model.showSaved) { SavedView().presentationDetents([.medium, .large]).appLanguage() }
+        .sheet(isPresented: $model.showSettings) { SettingsView().presentationDetents([.large]).appLanguage() }
         .onChange(of: model.location.state) { _, s in
             if s == .denied { model.show(.locationDenied); model.location.clearError() }
             if s == .failed { model.show(.locationFailed); model.location.clearError() }
@@ -109,8 +109,7 @@ struct RootView: View {
             if !model.mapReady { withAnimation(DS.Motion.gentle) { model.mapReady = true } }
         }
         // Settings › Language (AppLanguage) applies at once: locale for dates/digits, RTL for ar/he.
-        .environment(\.locale, AppLanguage.shared.locale)
-        .environment(\.layoutDirection, AppLanguage.shared.isRTL ? .rightToLeft : .leftToRight)
+        .appLanguage()
     }
 
     /// The map centres the globe in the space the panels leave free (map coordinates ignore the safe area).

@@ -156,6 +156,7 @@ final class AppModel {
         conditions.reduceMotion = UIAccessibility.isReduceMotionEnabled
         globeWatchdogEnabled = !launch.screenshot && !LaunchOptions.isTesting
         if launch.screenshot {
+            setvbuf(stdout, nil, _IOLBF, 0)   // screenshot logs line by line (the workflow reads them)
             showOnboarding = launch.open == "onboarding"
         } else {
             showOnboarding = !UserDefaults.standard.bool(forKey: Keys.onboarded) && !LaunchOptions.isTesting

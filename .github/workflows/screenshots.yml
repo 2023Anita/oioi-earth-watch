@@ -17,6 +17,10 @@ on:
         description: "yes = only the in-app language switch check (iPhone + iPad: zh-Hans → ar → he → en in place, then cold relaunch)"
         required: false
         default: "no"
+      langdevs:
+        description: "Devices for the language switch check"
+        required: false
+        default: "phone pad"
 
 jobs:
   shots:
@@ -59,7 +63,7 @@ jobs:
           BID=com.oioiacademy.earthwatch
           mkdir -p shots
           to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          for DEV in phone pad; do
+          for DEV in ${{ github.event.inputs.langdevs || 'phone pad' }}; do
             U=$PHONE_UDID; F=1; [ "$DEV" = pad ] && { U=$PAD_UDID; F=3; }
             xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b
             xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
@@ -74,13 +78,16 @@ jobs:
               to 120 xcrun simctl launch --stdout="$PWD/shots/ls-$DEV-$SCREEN.log" --stderr="$PWD/shots/ls-$DEV-$SCREEN.log" "$U" "$BID" \
                 -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -ewScreenshot YES -ewProjection globe -ewCamera "30,60,1.45" \
                 -ewLayers earthquakes,satellites,day_night "${OPEN[@]}" -ewLangSteps ar,he,en -ewLangStart $START -ewLangEvery $EVERY < /dev/null || true
-              T0=$(date +%s)
+              # the timer in the app starts when it logs "EW language" (stdout is line-buffered in screenshot mode)
+              for _ in $(seq 1 $((60 * F))); do grep -q "^EW language" "shots/ls-$DEV-$SCREEN.log" 2>/dev/null && break; sleep 1; done
+              T0=$(date +%s); echo "$DEV $SCREEN app ready"
               i=0
               for L in zh-Hans ar he en; do
                 # mid-way between switches (the app's timer starts a few seconds after simctl returns)
                 AT=$((START + (i - 1) * EVERY + EVERY / 2)); [ $i = 0 ] && AT=$((START - 8))
                 while [ $(( $(date +%s) - T0 )) -lt $AT ]; do sleep 1; done
                 to 150 xcrun simctl io "$U" screenshot "shots/ls-$DEV-$SCREEN-$i-$L.png" < /dev/null || echo "screenshot timed out"
+                to 20 xcrun simctl spawn "$U" launchctl list < /dev/null 2>/dev/null | grep -i earthwatch || echo "app not running"
                 echo "$DEV $SCREEN $L at $(( $(date +%s) - T0 ))s"
                 i=$((i + 1))
               done
@@ -96,6 +103,7 @@ jobs:
             to 150 xcrun simctl io "$U" screenshot "shots/ls-$DEV-relaunch-he.png" < /dev/null || true
             grep "^EW language" "shots/ls-$DEV-relaunch.log" || true
           done
+          find ~/Library/Logs/DiagnosticReports -iname "*EarthWatch*" -exec cp {} shots/ \; 2>/dev/null || true
           ls -la shots
       - name: Take screenshots
         if: github.event.inputs.langswitch != 'yes'

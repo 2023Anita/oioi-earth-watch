@@ -70,7 +70,7 @@ struct SavedView: View {
                         .accessibilityLabel(L("settings.title"))
                 }
             }
-            .sheet(isPresented: $addingRegion) { AddRegionView().presentationDetents([.medium]) }
+            .sheet(isPresented: $addingRegion) { AddRegionView().presentationDetents([.medium]).appLanguage() }
         }
     }
 

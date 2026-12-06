@@ -11,6 +11,8 @@
 
 import Foundation
 import Observation
+import SwiftUI
+import UIKit
 import EarthWatchCore
 
 /// Read from any thread (L() is called from views and services); written only from the UI (main thread).
@@ -69,6 +71,25 @@ final class AppLanguage: @unchecked Sendable {
         bundle = Self.bundle(for: c)
         locale = Self.makeLocale(c, explicit: selection != nil)
         code = c   // last: observers re-render with bundle and locale already in place
+        Self.applyUIKitDirection(rtl: isRTL)
+    }
+
+    /// UIKit chrome (navigation bars, back chevrons, switches) follows UIView.appearance at creation and the
+    /// window's views now; SwiftUI content follows \.layoutDirection (AppLanguageEnvironment).
+    static func applyUIKitDirection(rtl: Bool) {
+        let attr: UISemanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
+        DispatchQueue.main.async {
+            UIView.appearance().semanticContentAttribute = attr
+            UINavigationBar.appearance().semanticContentAttribute = attr
+            for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+                for w in scene.windows { w.semanticContentAttribute = attr; update(w, attr) }
+            }
+        }
+    }
+
+    private static func update(_ v: UIView, _ attr: UISemanticContentAttribute) {
+        if v is UINavigationBar || v is UIToolbar || v is UISwitch { v.semanticContentAttribute = attr }
+        for sub in v.subviews { update(sub, attr) }
     }
 
     func string(_ key: String) -> String {
@@ -117,4 +138,19 @@ final class AppLanguage: @unchecked Sendable {
         if let region = current.region?.identifier { return Locale(identifier: "\(code)_\(region)") }
         return Locale(identifier: code)
     }
+}
+
+/// Locale + layout direction of the in-app language. Applied at the root and again on every sheet, because a
+/// sheet is hosted in its own UIKit controller and does not pick up a direction change made after launch.
+struct AppLanguageEnvironment: ViewModifier {
+    func body(content: Content) -> some View {
+        let lang = AppLanguage.shared
+        content
+            .environment(\.locale, lang.locale)
+            .environment(\.layoutDirection, lang.isRTL ? .rightToLeft : .leftToRight)
+    }
+}
+
+extension View {
+    func appLanguage() -> some View { modifier(AppLanguageEnvironment()) }
 }
