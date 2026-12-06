@@ -76,6 +76,25 @@ if h != expected:
         print("::warning::IOS_DIST_P12_A/B contained literal escape sequences (e.g. \\n); removed them")
         a, b, h, raw = ua, ub, hh, rr
 if h != expected:
+    # A browser fill can append a re-typed tail to a long value. Try cutting trailing characters from
+    # either part (up to 240 each) and accept only an exact checksum match.
+    hit = None
+    for la in range(len(a), max(0, len(a) - 240) - 1, -1):
+        for lb in range(len(b), max(0, len(b) - 240) - 1, -1):
+            if (la + lb) % 4:
+                continue
+            hh, rr = digest(a[:la] + b[:lb])
+            if hh == expected:
+                hit = (la, lb, hh, rr)
+                break
+        if hit:
+            break
+    if hit:
+        la, lb, h, raw = hit
+        print(f"::warning::IOS_DIST_P12_A/B had extra trailing characters; used the first {la} / {lb} characters "
+              f"(cut {len(a) - la} / {len(b) - lb}); re-save the secrets when convenient")
+        a, b = a[:la], b[:lb]
+if h != expected:
     found = None
     for which in ("A", "B"):
         part = a if which == "A" else b
