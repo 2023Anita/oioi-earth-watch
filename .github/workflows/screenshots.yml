@@ -2,6 +2,8 @@
 # Dynamic Type, onboarding, layers, search, the globe. Manual only; artifact "screenshots".
 # The app reads `-ewScreenshot YES -ewOpen … -ewCamera lat,lon,zoom -ewLayers … -ewProjection …`
 # (LaunchOptions in AppModel.swift); nothing of this reaches people's devices.
+# The iPad simulator on the hosted runner is slow (first frame of the globe can take >60 s, `simctl io` can
+# stall for a minute), hence the longer iPad waits and the 150 s screenshot bound.
 name: Screenshots
 
 on:
@@ -77,7 +79,7 @@ jobs:
             to 120 xcrun simctl launch --stdout="$PWD/shots/$NAME.log" --stderr="$PWD/shots/$NAME.log" "$U" "$BID" "${ARGS[@]}" < /dev/null || echo "launch timed out"
             echo "launched $(date +%T)"
             sleep "$WAIT"
-            to 60 xcrun simctl io "$U" screenshot "shots/$NAME.png" < /dev/null || echo "screenshot timed out"
+            to 150 xcrun simctl io "$U" screenshot "shots/$NAME.png" < /dev/null || echo "screenshot timed out"
             echo "done $(date +%T)"; grep -E "^EW " "shots/$NAME.log" 2>/dev/null | head -5
             echo "::endgroup::"
           done <<'EOF'
@@ -94,10 +96,10 @@ jobs:
           iphone-ru-xxxl-onboarding|phone|ru|extra-extra-extra-large|onboarding|55,37,1.45|earthquakes,day_night|globe|15
           iphone-zh-a11yxl-layers|phone|zh-Hans|accessibility-extra-large|layers|28,110,1.45|earthquakes,satellites,day_night|globe|15
           iphone-el-a11yxl-settings|phone|el|accessibility-extra-large|settings|38,23,1.45|earthquakes,day_night|globe|15
-          ipad-en-home|pad|en|large|-|28,100,1.6|earthquakes,satellites,maritime,day_night|globe|75
-          ipad-ar-home|pad|ar|large|-|25,45,1.6|earthquakes,satellites,maritime,day_night|globe|60
-          ipad-zh-onboarding|pad|zh-Hans|large|onboarding|28,110,1.6|earthquakes,day_night|globe|45
-          ipad-he-layers|pad|he|large|layers|32,35,1.6|earthquakes,satellites,day_night|globe|45
+          ipad-en-home|pad|en|large|-|28,100,1.6|earthquakes,satellites,maritime,day_night|globe|110
+          ipad-ar-home|pad|ar|large|-|25,45,1.6|earthquakes,satellites,maritime,day_night|globe|100
+          ipad-zh-onboarding|pad|zh-Hans|large|onboarding|28,110,1.6|earthquakes,day_night|globe|90
+          ipad-he-layers|pad|he|large|layers|32,35,1.6|earthquakes,satellites,day_night|globe|110
           EOF
           ls -la shots
       - if: always()
