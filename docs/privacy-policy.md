@@ -20,6 +20,7 @@ To draw the map the app downloads public data directly from the providers below.
 | Satellite orbital elements | CelesTrak (celestrak.org) | nothing personal |
 | Global events | GDELT Project (data.gdeltproject.org) | nothing personal |
 | Ship positions (Baltic Sea) | Fintraffic Digitraffic (meri.digitraffic.fi) | nothing personal |
+| Live aircraft and routes (flight search, follow, "Aircraft nearby") | adsb.lol (api.adsb.lol) · ODbL 1.0 | the flight number / callsign / registration you search for, or the centre and radius of the map view — never your location |
 | Traffic camera lists and still images | the government transport agencies listed in the app (TfL, LTA Singapore, HK Transport Department, Fintraffic, NZTA, Caltrans, DriveBC) | camera image address |
 | Base map tiles | OpenFreeMap, NASA GIBS | tile coordinates (as any map app) |
 | Place search | Apple (MapKit) | the text you type in search |
