@@ -407,7 +407,7 @@ final class AppModel {
             Task { @MainActor in
             for _ in 0..<12 {
                 try? await Task.sleep(for: .seconds(5))
-                let pick = self.flights.nearby.values.filter { $0.callsign != nil }.min { a, b in
+                let pick = self.flights.nearby.values.filter { $0.callsign != nil && !$0.onGround && ($0.speedKn ?? 0) > 150 }.min { a, b in
                     guard let c else { return false }
                     return abs(a.point.lat - c.lat) + abs(a.point.lon - c.lon) < abs(b.point.lat - c.lat) + abs(b.point.lon - c.lon)
                 }
