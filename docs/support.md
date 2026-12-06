@@ -1,6 +1,8 @@
-# OiOi Earth Watch — Support (DRAFT)
+# OiOi Earth Watch — Support
 
-**Contact:** <support email — to be confirmed> · Issues: https://github.com/2023Anita/oioi-earth-watch/issues
+_Published version: https://2023anita.github.io/oioi-earth-watch/support.html_
+
+**Contact:** ylx3020129@gmail.com · Issues: https://github.com/2023Anita/oioi-earth-watch/issues
 
 ## FAQ
 **Why do I only see ships in the Baltic Sea?** Version 1.0 uses the free, open AIS feed of Fintraffic Digitraffic (Finland), which covers the Baltic Sea. Worldwide ship coverage needs a commercial or keyed AIS feed and is planned for a later version.

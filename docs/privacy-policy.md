@@ -1,7 +1,9 @@
-# OiOi Earth Watch — Privacy Policy (DRAFT, not published)
+# OiOi Earth Watch — Privacy Policy
+
+_Published version: https://2023anita.github.io/oioi-earth-watch/privacy.html_
 
 _Last updated: 6 December 2026 · Applies to the iOS app "OiOi Earth Watch" (OiOi 地球瞭望 / OiOi 地球ウォッチ), bundle com.oioiacademy.earthwatch, version 1.0._
-_Publisher: Lixin Yin (OiOi MedAI Academy). Contact: <support email — to be confirmed>._
+_Publisher: Lixin Yin (OiOi MedAI Academy). Contact: ylx3020129@gmail.com._
 
 ## Short version
 - **We collect no data.** There are no accounts, no sign-in, no email addresses, no analytics, no ads and no tracking.
