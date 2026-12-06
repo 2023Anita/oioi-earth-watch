@@ -189,7 +189,7 @@ public enum FlightQuery: Hashable, Sendable {
     public static func candidates(_ raw: String) -> [FlightQuery] {
         let s = raw.uppercased().filter { !$0.isWhitespace }
         guard (2...10).contains(s.count), s.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
-              s.contains(where: \.isNumber) else { return [] }
+              s.contains(where: \.isNumber) || s.contains("-") else { return [] }   // G-XWBA has no digit
         var out: [FlightQuery] = []
         func add(_ q: FlightQuery) { if !out.contains(q) { out.append(q) } }
         func matches(_ pattern: String) -> Bool { s.range(of: pattern, options: .regularExpression) != nil }

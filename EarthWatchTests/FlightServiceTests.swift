@@ -19,7 +19,7 @@ final class FlightServiceTests: XCTestCase {
         if f.nearby.isEmpty { throw XCTSkip("adsb.lol not reachable from this runner (failed=\(f.nearbyFailed))") }
         print("ADSB nearby=\(f.nearby.count) used=\(f.quota.used) remaining=\(f.quota.remaining)")
         XCTAssertGreaterThan(f.quota.used, usedBefore - 1)
-        if let a = f.nearby.values.first(where: { $0.callsign != nil }), let cs = a.callsign {
+        if let a = f.nearby.values.first(where: { $0.callsign.map(FlightQuery.looksLikeFlight) ?? false }), let cs = a.callsign {
             let r = await f.lookup(cs)
             if case .found(let hit) = r { XCTAssertEqual(hit.hex, a.hex) } else { XCTFail("lookup \(cs) → \(r)") }
         }

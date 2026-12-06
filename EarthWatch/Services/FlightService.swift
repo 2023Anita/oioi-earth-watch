@@ -174,6 +174,10 @@ final class FlightService {
 
     /// Explicit user search: tries each candidate (callsign / registration / hex) until one is live.
     func lookup(_ text: String) async -> FlightLookupResult {
+        let typed = text.uppercased().filter { !$0.isWhitespace }
+        if let hit = nearby.values.first(where: { $0.callsign?.uppercased() == typed || $0.registration?.uppercased() == typed }) {
+            return .found(hit)
+        }
         let candidates = FlightQuery.candidates(text)
         guard !candidates.isEmpty else { return .notFound }
         // Already on screen? No request needed.
