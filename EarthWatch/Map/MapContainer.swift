@@ -26,7 +26,7 @@ struct MapContainer: UIViewRepresentable {
         map.backgroundColor = UIColor(hex: "#03060C")
         map.delegate = context.coordinator
         map.logoView.isHidden = true                // attribution stays reachable (About + "i" button)
-        map.attributionButtonPosition = .bottomLeft
+        map.attributionButtonPosition = .bottomRight
         map.compassView.isHidden = true             // our own compass button in the control stack
         map.showsScale = false
         map.isPitchEnabled = true
@@ -40,7 +40,7 @@ struct MapContainer: UIViewRepresentable {
         } else if let c = model.savedCamera {
             map.setCenter(CLLocationCoordinate2D(latitude: c.lat, longitude: c.lon), zoomLevel: c.zoom, direction: c.bearing, animated: false)
         } else {
-            map.setCenter(CLLocationCoordinate2D(latitude: 30, longitude: 60), zoomLevel: 1.2, animated: false)
+            map.setCenter(CLLocationCoordinate2D(latitude: 28, longitude: 100), zoomLevel: 1.45, animated: false)
         }
 
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
@@ -72,6 +72,11 @@ struct MapContainer: UIViewRepresentable {
             let lang = Bundle.main.preferredLocalizations.first ?? "en"
             map.styleURL = MapStyle.fileURL(projection: model.projection, language: lang)
         }
+        let insets = model.mapInsets
+        if map.contentInset != insets {
+            map.setContentInset(insets, animated: c.styleReady, completionHandler: nil)
+            map.attributionButtonMargins = CGPoint(x: 10, y: max(8, insets.bottom + 6))
+        }
         if map.showsUserLocation != model.location.showsPuck {
             map.showsUserLocation = model.location.showsPuck
         }
@@ -86,7 +91,7 @@ struct MapContainer: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, MLNMapViewDelegate, UIGestureRecognizerDelegate {
+    final class Coordinator: NSObject, @preconcurrency MLNMapViewDelegate, UIGestureRecognizerDelegate {
         let model: AppModel
         var renderer: MapRenderer?
         var projection: Projection
@@ -94,6 +99,7 @@ struct MapContainer: UIViewRepresentable {
         var frameMonitor = FrameRateMonitor()
         private weak var map: MLNMapView?
         private(set) var flying = false
+        private(set) var styleReady = false
         private var lastCameraPush: CFTimeInterval = 0
         private var lastCameraSave: CFTimeInterval = 0
 
@@ -118,6 +124,7 @@ struct MapContainer: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             renderer?.styleDidLoad(style)
+            styleReady = true
             model.styleLoaded(projection)
             pushCamera(mapView, force: true)
         }

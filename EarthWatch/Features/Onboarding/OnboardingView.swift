@@ -24,7 +24,7 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color.black.opacity(0.15), Color.black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [Color.black.opacity(0.55), Color.black.opacity(0.35), Color.black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
                 .onTapGesture {}   // swallow taps meant for the map behind
             VStack(spacing: 0) {

@@ -15,7 +15,7 @@ on:
 jobs:
   shots:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -57,44 +57,47 @@ jobs:
             xcrun simctl install "$U" "$APP"
           done
           sleep 5
+          # Every simctl call is bounded (perl alarm) so one stuck call cannot eat the job.
+          to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          LASTSIZE_phone=""; LASTSIZE_pad=""
           # name | device | language | content size | open | camera | layers | projection | wait (s)
           while IFS='|' read -r NAME DEV LANG SIZE OPEN CAM LAYERS PROJ WAIT; do
             [ -z "$NAME" ] && continue
             case "$NAME" in \#*) continue;; esac
             if [ -n "$ONLY" ] && ! echo ",$ONLY," | grep -q ",$NAME,"; then continue; fi
             U=$PHONE_UDID; [ "$DEV" = "pad" ] && U=$PAD_UDID
-            xcrun simctl ui "$U" content_size "$SIZE" < /dev/null || true
-            xcrun simctl terminate "$U" "$BID" < /dev/null 2>/dev/null || true
+            echo "::group::$NAME $(date +%T)"
+            VAR="LASTSIZE_$DEV"
+            if [ "${!VAR}" != "$SIZE" ]; then to 90 xcrun simctl ui "$U" content_size "$SIZE" < /dev/null || true; eval "$VAR=$SIZE"; fi
+            to 60 xcrun simctl terminate "$U" "$BID" < /dev/null 2>/dev/null || true
             ARGS=(-AppleLanguages "($LANG)" -AppleLocale "$LANG" -ewScreenshot YES -ewProjection "$PROJ" -ewLayers "$LAYERS")
             [ "$OPEN" != "-" ] && ARGS+=(-ewOpen "$OPEN")
             [ "$CAM" != "-" ] && ARGS+=(-ewCamera "$CAM")
             [ "$OPEN" = "search" ] && ARGS+=(-ewQuery "CA981")
-            echo "::group::$NAME"
-            xcrun simctl launch "$U" "$BID" "${ARGS[@]}" < /dev/null
+            to 120 xcrun simctl launch "$U" "$BID" "${ARGS[@]}" < /dev/null || echo "launch timed out"
+            echo "launched $(date +%T)"
             sleep "$WAIT"
-            xcrun simctl io "$U" screenshot "shots/$NAME.png" < /dev/null
+            to 60 xcrun simctl io "$U" screenshot "shots/$NAME.png" < /dev/null || echo "screenshot timed out"
+            echo "done $(date +%T)"
             echo "::endgroup::"
           done <<'EOF'
-          iphone-en-home|phone|en|large|-|25,100,1.15|earthquakes,satellites,maritime,day_night|globe|40
-          iphone-zh-home|phone|zh-Hans|large|-|30,115,1.15|earthquakes,satellites,maritime,day_night|globe|35
-          iphone-zh-onboarding|phone|zh-Hans|large|onboarding|30,115,1.15|earthquakes,satellites,day_night|globe|20
-          iphone-en-onboarding|phone|en|large|onboarding|30,0,1.15|earthquakes,satellites,day_night|globe|15
-          iphone-ar-home|phone|ar|large|-|25,45,1.15|earthquakes,satellites,maritime,day_night|globe|30
-          iphone-he-layers|phone|he|large|layers|32,35,1.2|earthquakes,satellites,day_night|globe|20
-          iphone-ar-onboarding|phone|ar|large|onboarding|25,45,1.15|earthquakes,day_night|globe|15
-          iphone-ja-search|phone|ja|large|search|35,139,1.2|earthquakes,satellites,day_night|globe|25
-          iphone-en-flights|phone|en|large|-|51.47,-0.45,7.6|flights,day_night|globe|40
-          iphone-zh-flights-hint|phone|zh-Hans|large|-|35,105,1.3|flights,maritime,day_night|globe|30
-          iphone-en-baltic-flat|phone|en|large|-|59.6,22,5.4|maritime,day_night|flat|40
-          iphone-en-iss|phone|en|large|iss|0,0,1.2|satellites,day_night|globe|45
-          iphone-de-xxxl-home|phone|de|extra-extra-extra-large|-|48,10,1.2|earthquakes,satellites,maritime,day_night|globe|30
-          iphone-zh-a11yxl-layers|phone|zh-Hans|accessibility-extra-large|layers|30,115,1.2|earthquakes,satellites,day_night|globe|20
-          iphone-ru-a11yxl-onboarding|phone|ru|accessibility-extra-large|onboarding|55,37,1.2|earthquakes,day_night|globe|15
-          iphone-el-settings|phone|el|large|settings|38,23,1.2|earthquakes,day_night|globe|15
-          ipad-en-home|pad|en|large|-|25,100,1.4|earthquakes,satellites,maritime,day_night|globe|40
-          ipad-ar-home|pad|ar|large|-|25,45,1.4|earthquakes,satellites,maritime,day_night|globe|30
-          ipad-zh-onboarding|pad|zh-Hans|large|onboarding|30,115,1.4|earthquakes,day_night|globe|15
-          ipad-he-layers|pad|he|large|layers|32,35,1.4|earthquakes,satellites,day_night|globe|20
+          iphone-en-home|phone|en|large|-|28,100,1.45|earthquakes,satellites,maritime,day_night|globe|30
+          iphone-zh-onboarding|phone|zh-Hans|large|onboarding|28,110,1.45|earthquakes,satellites,day_night|globe|15
+          iphone-ar-home|phone|ar|large|-|25,45,1.45|earthquakes,satellites,maritime,day_night|globe|25
+          iphone-he-layers|phone|he|large|layers|32,35,1.45|earthquakes,satellites,day_night|globe|15
+          iphone-ja-search|phone|ja|large|search|35,139,1.45|earthquakes,satellites,day_night|globe|20
+          iphone-en-flights|phone|en|large|-|51.47,-0.45,7.6|flights,day_night|globe|35
+          iphone-zh-flights-hint|phone|zh-Hans|large|-|35,105,1.45|flights,maritime,day_night|globe|20
+          iphone-en-baltic-flat|phone|en|large|-|59.6,22,5.4|maritime,day_night|flat|30
+          iphone-en-iss|phone|en|large|iss|0,0,1.45|satellites,day_night|globe|35
+          iphone-de-xxxl-home|phone|de|extra-extra-extra-large|-|48,10,1.45|earthquakes,satellites,maritime,day_night|globe|25
+          iphone-ru-xxxl-onboarding|phone|ru|extra-extra-extra-large|onboarding|55,37,1.45|earthquakes,day_night|globe|15
+          iphone-zh-a11yxl-layers|phone|zh-Hans|accessibility-extra-large|layers|28,110,1.45|earthquakes,satellites,day_night|globe|15
+          iphone-el-a11yxl-settings|phone|el|accessibility-extra-large|settings|38,23,1.45|earthquakes,day_night|globe|15
+          ipad-en-home|pad|en|large|-|28,100,1.6|earthquakes,satellites,maritime,day_night|globe|30
+          ipad-ar-home|pad|ar|large|-|25,45,1.6|earthquakes,satellites,maritime,day_night|globe|25
+          ipad-zh-onboarding|pad|zh-Hans|large|onboarding|28,110,1.6|earthquakes,day_night|globe|15
+          ipad-he-layers|pad|he|large|layers|32,35,1.6|earthquakes,satellites,day_night|globe|15
           EOF
           ls -la shots
       - if: always()

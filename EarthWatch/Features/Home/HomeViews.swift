@@ -132,7 +132,6 @@ struct QuickLayerChips: View {
             .padding(.horizontal, 2)
             .padding(.vertical, 2)
         }
-        .scrollClipDisabled()
         .dynamicTypeSize(...DS.TypeCap.controls)
     }
 }
@@ -301,6 +300,7 @@ struct DrawerView: View {
             .padding(.horizontal, DS.Spacing.page)
             .padding(.bottom, 18)
             .glass(DS.Radius.sheet)
+            .reportHeight(DrawerHeightKey.self)
             .padding(.horizontal, 8)
             .padding(.bottom, 4)
             .offset(y: max(-20, drag))

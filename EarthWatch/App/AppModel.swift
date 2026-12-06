@@ -115,6 +115,8 @@ final class AppModel {
     private(set) var zoom: Double = 1.2
     private(set) var mapCenter = GeoPoint(lat: 30, lon: 60)
     private(set) var viewport: GeoBounds = .world
+    /// Space covered by the panels over the map (points); the map centres its content in the rest.
+    var mapInsets = UIEdgeInsets.zero
     /// The selected object is on the far side of the globe.
     var selectionOccluded = false
     var toast: Toast?

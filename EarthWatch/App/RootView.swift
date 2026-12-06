@@ -9,6 +9,8 @@ import EarthWatchCore
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var hSize
+    @State private var topHeight: CGFloat = 0
+    @State private var drawerHeight: CGFloat = 0
 
     var body: some View {
         @Bindable var model = model
@@ -42,8 +44,11 @@ struct RootView: View {
                     VStack(spacing: 0) {
                         HStack(alignment: .top, spacing: 8) {
                             VStack(alignment: .leading, spacing: 10) {
-                                TopBar()
-                                QuickLayerChips()
+                                VStack(alignment: .leading, spacing: 10) {
+                                    TopBar()
+                                    QuickLayerChips()
+                                }
+                                .reportHeight(OverlayTopKey.self)
                                 MapNoticeBanner()
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -77,6 +82,16 @@ struct RootView: View {
             }
             .animation(DS.Motion.card, value: model.selection)
             .animation(DS.Motion.gentle, value: model.selectionOccluded)
+            .onPreferenceChange(OverlayTopKey.self) { h in
+                topHeight = h
+                updateInsets(wide: wide, safe: geo.safeAreaInsets)
+            }
+            .onPreferenceChange(DrawerHeightKey.self) { h in
+                drawerHeight = h
+                updateInsets(wide: wide, safe: geo.safeAreaInsets)
+            }
+            .onChange(of: wide) { _, w in updateInsets(wide: w, safe: geo.safeAreaInsets) }
+            .onAppear { updateInsets(wide: wide, safe: geo.safeAreaInsets) }
         }
         .sheet(isPresented: $model.showLayers) { LayersPanel().presentationDetents([.large]).presentationBackground(.clear) }
         .sheet(isPresented: $model.showSearch) { SearchView().presentationDetents([.large]) }
@@ -92,6 +107,37 @@ struct RootView: View {
             if !model.mapReady { withAnimation(DS.Motion.gentle) { model.mapReady = true } }
         }
         .environment(\.layoutDirection, AppLanguages.isRTL(Bundle.main.preferredLocalizations.first ?? "en") ? .rightToLeft : .leftToRight)
+    }
+
+    /// The map centres the globe in the space the panels leave free (map coordinates ignore the safe area).
+    private func updateInsets(wide: Bool, safe: EdgeInsets) {
+        let insets: UIEdgeInsets
+        if wide {
+            // Sidebar on the leading side (mirrored in RTL), chips across the top.
+            let rtl = AppLanguages.isRTL(Bundle.main.preferredLocalizations.first ?? "en")
+            let side: CGFloat = 12 + 380 + 12
+            insets = UIEdgeInsets(top: safe.top + 50, left: rtl ? 0 : side, bottom: safe.bottom, right: rtl ? side : 64)
+        } else {
+            insets = UIEdgeInsets(top: safe.top + 4 + topHeight, left: 0, bottom: safe.bottom + drawerHeight, right: 0)
+        }
+        if model.mapInsets != insets { model.mapInsets = insets }
+    }
+}
+
+/// Height of the top overlay (brand bar + chips) and of the iPhone drawer, measured for the map insets.
+struct OverlayTopKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+struct DrawerHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+extension View {
+    func reportHeight<K: PreferenceKey>(_ key: K.Type) -> some View where K.Value == CGFloat {
+        background(GeometryReader { g in Color.clear.preference(key: key, value: g.size.height) })
     }
 }
 

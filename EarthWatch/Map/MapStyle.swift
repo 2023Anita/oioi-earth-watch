@@ -28,9 +28,14 @@ enum MapStyle {
     static func json(projection: Projection, language: String) -> [String: Any] {
         let name = nameField(for: language)
         // zh-Hant falls back to name:zh (Simplified) before Latin, so Chinese readers keep Chinese labels.
-        let label: [Any] = language == "zh-Hant"
+        let raw: [Any] = language == "zh-Hant"
             ? ["coalesce", ["get", name], ["get", "name:zh"], ["get", "name:latin"], ["get", "name"]]
             : ["coalesce", ["get", name], ["get", "name:latin"], ["get", "name"]]
+        // OSM sometimes stores variants separated by ";" ("英国;英國"): show only the first one.
+        let label: [Any] = ["let", "n", ["to-string", raw],
+                            ["case", [">", ["index-of", ";", ["var", "n"]], 0],
+                             ["slice", ["var", "n"], 0, ["index-of", ";", ["var", "n"]]],
+                             ["var", "n"]]]
         return [
             "version": 8,
             "name": "OiOi Earth Watch Night",
