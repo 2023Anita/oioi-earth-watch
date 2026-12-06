@@ -10,7 +10,7 @@ final class LocalizationTests: XCTestCase {
         for lang in AppLanguages.all {
             let path = try XCTUnwrap(bundle.path(forResource: lang, ofType: "lproj"), "missing \(lang).lproj")
             let b = try XCTUnwrap(Bundle(path: path))
-            for key in ["layers.title", "layer.maritime.title", "saved.title", "regions.recent", "about.disclaimer"] {
+            for key in ["layers.title", "layer.maritime.title", "saved.title", "regions.recent", "about.disclaimer", "layer.flights.title", "flights.notice.zoomIn"] {
                 let v = b.localizedString(forKey: key, value: "§", table: nil)
                 XCTAssertNotEqual(v, "§", "\(lang) lacks \(key)")
                 XCTAssertNotEqual(v, key, "\(lang) lacks \(key)")
@@ -31,6 +31,7 @@ final class LocalizationTests: XCTestCase {
         XCTAssertFalse(LF("layers.onCount", 5, 10).isEmpty)
         XCTAssertFalse(LF("regions.recent", 3).isEmpty)
         XCTAssertFalse(LF("card.source", "USGS").isEmpty)
+        XCTAssertTrue(LF("flights.search.find", "CCA981").contains("CCA981"))
     }
 
     func testConfigNeverShipsPlaceholders() {

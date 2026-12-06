@@ -35,6 +35,10 @@ enum FeatureFactory {
         point(p, attrs: ["k": "v", "id": mmsi, "hdg": heading])
     }
 
+    static func aircraft(hex: String, at p: GeoPoint, heading: Double, ground: Bool, label: String) -> MLNPointFeature {
+        point(p, attrs: ["k": "a", "id": hex, "hdg": heading, "g": ground, "cs": label])
+    }
+
     static func satellite(_ s: SatellitePosition, group: SatelliteGroupKind) -> MLNPointFeature {
         let color: String
         switch group {
@@ -96,6 +100,35 @@ enum Glyphs {
             p.addLine(to: CGPoint(x: 1.5, y: 20))
             p.close()
             ctx.cgContext.setShadow(offset: .zero, blur: 3, color: color.withAlphaComponent(0.8).cgColor)
+            color.setFill()
+            p.fill()
+        }
+    }
+
+    /// Top-view airliner pointing up (north); MapLibre rotates it by track.
+    static func plane(color: UIColor) -> UIImage {
+        let size = CGSize(width: 24, height: 24)
+        return UIGraphicsImageRenderer(size: size).image { ctx in
+            let p = UIBezierPath()
+            p.move(to: CGPoint(x: 12, y: 1.5))          // nose
+            p.addCurve(to: CGPoint(x: 13.4, y: 8), controlPoint1: CGPoint(x: 13.1, y: 2.6), controlPoint2: CGPoint(x: 13.4, y: 5))
+            p.addLine(to: CGPoint(x: 22.5, y: 13.5))    // right wing
+            p.addLine(to: CGPoint(x: 22.5, y: 15.5))
+            p.addLine(to: CGPoint(x: 13.4, y: 12.8))
+            p.addLine(to: CGPoint(x: 13.1, y: 18.6))
+            p.addLine(to: CGPoint(x: 16.2, y: 21))      // right tailplane
+            p.addLine(to: CGPoint(x: 16.2, y: 22.5))
+            p.addLine(to: CGPoint(x: 12, y: 21.4))
+            p.addLine(to: CGPoint(x: 7.8, y: 22.5))
+            p.addLine(to: CGPoint(x: 7.8, y: 21))
+            p.addLine(to: CGPoint(x: 10.9, y: 18.6))
+            p.addLine(to: CGPoint(x: 10.6, y: 12.8))
+            p.addLine(to: CGPoint(x: 1.5, y: 15.5))     // left wing
+            p.addLine(to: CGPoint(x: 1.5, y: 13.5))
+            p.addLine(to: CGPoint(x: 10.6, y: 8))
+            p.addCurve(to: CGPoint(x: 12, y: 1.5), controlPoint1: CGPoint(x: 10.6, y: 5), controlPoint2: CGPoint(x: 10.9, y: 2.6))
+            p.close()
+            ctx.cgContext.setShadow(offset: .zero, blur: 3, color: UIColor.black.withAlphaComponent(0.7).cgColor)
             color.setFill()
             p.fill()
         }

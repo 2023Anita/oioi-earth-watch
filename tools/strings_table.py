@@ -8,12 +8,13 @@ from strings.ui_main import ROWS as A
 from strings.ui_layers import ROWS as B
 from strings.ui_cards import ROWS as C
 from strings.ui_account import ROWS as D
+from strings.ui_flights import ROWS as E
 
 LANGS = ["en", "zh-Hans", "zh-Hant", "ja", "ko", "de", "es", "fr", "it", "pt-BR", "ru", "tr", "id", "el", "ar", "he"]
 RTL = {"ar", "he"}
 
 T = {}
-for part in (A, B, C, D):
+for part in (A, B, C, D, E):
     for k, v in part.items():
         if k in T:
             raise SystemExit(f"duplicate key {k}")

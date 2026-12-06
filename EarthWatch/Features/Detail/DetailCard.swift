@@ -42,6 +42,8 @@ struct DetailCard: View {
             if let c = d.channels.first(where: { $0.id == id }) { ChannelDetail(channel: c, close: close) } else { MissingDetail(close: close) }
         case .camera(let id):
             if let c = d.cameras.first(where: { $0.id == id }) { CameraDetail(camera: c, close: close) } else { MissingDetail(close: close) }
+        case .aircraft(let hex):
+            if let a = model.flights.aircraft(hex) { AircraftDetail(aircraft: a, close: close) } else { MissingDetail(close: close) }
         }
     }
 
@@ -235,6 +237,87 @@ struct RouteView: View {
         .padding(12).tileBackground(16)
         .accessibilityElement(children: .combine)
     }
+}
+
+// MARK: - aircraft (adsb.lol, ODbL 1.0)
+
+struct AircraftDetail: View {
+    @Environment(AppModel.self) private var model
+    let aircraft: Aircraft
+    let close: () -> Void
+
+    var body: some View {
+        let a = aircraft
+        let route = model.flights.route(for: a)
+        VStack(alignment: .leading, spacing: 0) {
+            CardHeader(symbol: "airplane", tint: Color(hex: "#FFCF6E"), title: a.displayName,
+                       subtitle: [a.type, a.registration].compactMap { $0 }.joined(separator: " · ").nilIfEmpty ?? L("flights.unknownType"),
+                       close: close)
+            TimelineView(.periodic(from: .now, by: 5)) { ctx in
+                let lost = ctx.date.timeIntervalSince(a.time) > 90
+                HStack(spacing: 6) {
+                    if lost { Pill(text: L("flights.signalLost"), symbol: "antenna.radiowaves.left.and.right.slash") }
+                    else if a.onGround { Pill(text: L("flights.onGround")) }
+                    else { Pill(text: L("flights.airborne"), live: true) }
+                    if let v = a.verticalFpm, !a.onGround, abs(v) >= 300 {
+                        Pill(text: L(v > 0 ? "flights.climbing" : "flights.descending"), symbol: v > 0 ? "arrow.up.right" : "arrow.down.right")
+                    }
+                    Pill(text: LF("card.updated", Fmt.ago(a.time, now: ctx.date)), symbol: "clock")
+                }
+            }
+            .padding(.top, 12)
+            if let route, let o = route.origin, let d = route.destination {
+                FlightRouteView(origin: o, destination: d).padding(.top, 12)
+            }
+            StatGrid(cells: [
+                ("flights.altitude", a.onGround ? L("flights.onGround") : (a.altFt.map(Fmt.feet) ?? "–")),
+                ("card.speed", a.speedKn.map(Fmt.knots) ?? "–"),
+                ("card.heading", a.trackDeg.map(Fmt.degrees) ?? "–"),
+            ])
+            .padding(.top, 12)
+            CardActions(favorite: nil,
+                        shareText: "\(a.displayName) — \(Fmt.coordinate(a.point)) · OiOi Earth Watch",
+                        follow: { model.followSelection.toggle() })
+            CardFoot(lines: [
+                ["ICAO \(a.hex.uppercased())", a.registration, a.squawk.map { "SQK \($0)" }].compactMap { $0 }.joined(separator: " · "),
+                "\(Fmt.coordinate(a.point)) · \(LF("card.source", ADSBAttribution.source))",
+            ])
+        }
+    }
+}
+
+struct FlightRouteView: View {
+    let origin: FlightRoute.Airport
+    let destination: FlightRoute.Airport
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                stop(origin, alignment: .leading)
+                Image(systemName: "airplane").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(hex: "#FFCF6E"))
+                    .frame(maxWidth: .infinity).padding(.top, 4)
+                    .environment(\.layoutDirection, .leftToRight)
+                stop(destination, alignment: .trailing)
+            }
+            Text(L("flights.routeNote")).font(.system(size: 11.5)).foregroundStyle(DS.Colors.text3)
+        }
+        .padding(12).tileBackground(16)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func stop(_ ap: FlightRoute.Airport, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 2) {
+            Text(ap.code).font(.system(size: 20, weight: .bold)).monospaced()
+            if let name = ap.location ?? ap.name {
+                Text(name).font(.system(size: 12)).foregroundStyle(DS.Colors.text2).lineLimit(1)
+            }
+        }
+        .frame(maxWidth: 130, alignment: alignment == .leading ? .leading : .trailing)
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }
 
 // MARK: - satellite

@@ -48,6 +48,7 @@ struct MapContainer: UIViewRepresentable {
         // Observation tracking: touching these here re-runs updateUIView when they change.
         _ = model.data.versions
         _ = model.layers
+        _ = model.flights.version
         c.renderer?.sync()
         c.renderer?.applyFramePlan()
         c.renderer?.updateSelectionTrack()
@@ -88,6 +89,7 @@ struct MapContainer: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             renderer?.styleDidLoad(style)
+            model.flights.setViewport(GeoBounds(mapView.visibleCoordinateBounds))
         }
 
         func mapView(_ mapView: MLNMapView, regionWillChangeWith reason: MLNCameraChangeReason, animated: Bool) {
@@ -100,6 +102,7 @@ struct MapContainer: UIViewRepresentable {
         func mapView(_ mapView: MLNMapView, regionDidChangeWith reason: MLNCameraChangeReason, animated: Bool) {
             model.setInteracting(false)
             model.data.setViewport(GeoBounds(mapView.visibleCoordinateBounds))
+            model.flights.setViewport(GeoBounds(mapView.visibleCoordinateBounds))
             let c = mapView.centerCoordinate
             model.savedCamera = .init(lat: c.latitude, lon: c.longitude, zoom: mapView.zoomLevel, bearing: mapView.direction)
             if flying { flying = false; Haptics.arrive() }

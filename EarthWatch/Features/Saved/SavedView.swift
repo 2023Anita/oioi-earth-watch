@@ -81,6 +81,7 @@ struct SavedView: View {
         case .channel: return .channel(f.refId)
         case .quake: return .quake(f.refId)
         case .incident: return .incident(f.refId)
+        case .aircraft: return .aircraft(f.refId)
         case .place: return nil
         }
     }

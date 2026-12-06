@@ -22,6 +22,10 @@ final class MapRenderer: NSObject {
 
     private var drawnVersions: [LayerID: Int] = [:]
     private var motions: [Int: TrackedMotion] = [:]   // ships with live interpolation
+    private var planeMotions: [String: TrackedMotion] = [:]   // aircraft (adsb.lol), dead-reckoned between reports
+    private var planeMeta: [String: (ground: Bool, label: String)] = [:]
+    private var drawnFlightsVersion = -1
+    private var lastPlaneUpdate: CFTimeInterval = 0
     private var displayLink: CADisplayLink?
     private var lastSatUpdate: CFTimeInterval = 0
     private var lastMovingUpdate: CFTimeInterval = 0
@@ -36,12 +40,13 @@ final class MapRenderer: NSObject {
         static let seaLanes = "ew-sea-lanes", airLanes = "ew-air-lanes"
         static let night = "ew-night", twilight = "ew-twilight", terminator = "ew-terminator"
         static let selection = "ew-selection"
+        static let aircraft = "ew-aircraft"
     }
 
     /// Layer ids that respond to taps, mapped to the selection kind they produce.
     static let tappable: Set<String> = ["ew-ships-pt", "ew-ships-arrow", "ew-ships-moving-arrow", "ew-ships-moving-pt",
                                         "ew-naval-pt", "ew-sats-pt", "ew-quakes-pt", "ew-incidents-pt",
-                                        "ew-channels-pt", "ew-cameras-pt", "ew-ships-cluster"]
+                                        "ew-channels-pt", "ew-cameras-pt", "ew-ships-cluster", "ew-aircraft-icon"]
 
     init(mapView: MLNMapView, model: AppModel) {
         self.mapView = mapView
@@ -54,6 +59,7 @@ final class MapRenderer: NSObject {
     func styleDidLoad(_ style: MLNStyle) {
         self.style = style
         drawnVersions = [:]
+        drawnFlightsVersion = -1
         installImages(style)
         installSourcesAndLayers(style)
         sync(force: true)
@@ -65,6 +71,8 @@ final class MapRenderer: NSObject {
         style.setImage(Glyphs.shipArrow(color: UIColor(hex: "#C9D6E6")), forName: "naval-arrow")
         style.setImage(Glyphs.camera(), forName: "camera")
         style.setImage(Glyphs.broadcast(), forName: "broadcast")
+        style.setImage(Glyphs.plane(color: UIColor(hex: "#FFCF6E")), forName: "plane")
+        style.setImage(Glyphs.plane(color: UIColor(hex: "#9AA7B8")), forName: "plane-ground")
     }
 
     private func emptySource(_ id: String, clustered: Bool = false) -> MLNShapeSource {
@@ -82,7 +90,7 @@ final class MapRenderer: NSObject {
                        emptySource(ID.seaLanes), emptySource(ID.airLanes),
                        emptySource(ID.quakes), emptySource(ID.incidents), emptySource(ID.cameras), emptySource(ID.channels),
                        emptySource(ID.ships, clustered: true), emptySource(ID.shipsMoving), emptySource(ID.naval),
-                       emptySource(ID.sats), emptySource(ID.satTrack), emptySource(ID.selection)]
+                       emptySource(ID.sats), emptySource(ID.satTrack), emptySource(ID.aircraft), emptySource(ID.selection)]
         sources.forEach { style.addSource($0) }
         func src(_ id: String) -> MLNShapeSource { sources.first { $0.identifier == id }! }
         let anchor = style.layer(withIdentifier: "place-country")
@@ -196,6 +204,28 @@ final class MapRenderer: NSObject {
         sats.circleOpacity = NSExpression(format: "TERNARY(station == YES, 1, 0.5)")
         add(sats)
 
+        // Aircraft (above satellites): rotated plane glyphs, callsign labels from zoom 7.
+        let planes = MLNSymbolStyleLayer(identifier: "ew-aircraft-icon", source: src(ID.aircraft))
+        planes.iconImageName = NSExpression(format: "TERNARY(g == YES, 'plane-ground', 'plane')")
+        planes.iconRotation = NSExpression(forKeyPath: "hdg")
+        planes.iconRotationAlignment = NSExpression(forConstantValue: "map")
+        planes.iconAllowsOverlap = NSExpression(forConstantValue: true)
+        planes.iconIgnoresPlacement = NSExpression(forConstantValue: true)
+        planes.iconScale = NSExpression(format: "mgl_interpolate:withCurveType:parameters:stops:($zoomLevel, 'linear', nil, %@)", [4: 0.55, 8: 0.85, 12: 1.0])
+        add(planes)
+        let planeLabels = MLNSymbolStyleLayer(identifier: "ew-aircraft-label", source: src(ID.aircraft))
+        planeLabels.minimumZoomLevel = 7
+        planeLabels.text = NSExpression(forKeyPath: "cs")
+        planeLabels.textFontNames = NSExpression(forConstantValue: ["Noto Sans Regular"])
+        planeLabels.textFontSize = NSExpression(forConstantValue: 10.5)
+        planeLabels.textColor = NSExpression(forConstantValue: UIColor(hex: "#FFE3A8"))
+        planeLabels.textHaloColor = NSExpression(forConstantValue: UIColor(hex: "#03060C", alpha: 0.85))
+        planeLabels.textHaloWidth = NSExpression(forConstantValue: 1.2)
+        planeLabels.textOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: 1.5)))
+        planeLabels.textAnchor = NSExpression(forConstantValue: "top")
+        planeLabels.textAllowsOverlap = NSExpression(forConstantValue: false)
+        add(planeLabels)
+
         // Selection halo (always on top)
         let halo = MLNCircleStyleLayer(identifier: "ew-selection-halo", source: src(ID.selection))
         halo.circleColor = NSExpression(forConstantValue: UIColor(hex: "#5FE3F0", alpha: 0.18))
@@ -244,6 +274,8 @@ final class MapRenderer: NSObject {
         visibility("ew-cameras", L.isEffective(.cctv))
         visibility("ew-sea-lanes", L.isEffective(.sdk_sea))
         visibility("ew-air-lanes", L.isEffective(.sdk_air))
+        // Aircraft: the layer, or just the selected/followed flight when the layer is off.
+        syncAircraft()
         for id in ["ew-night-fill", "ew-twilight-fill", "ew-terminator-line"] { style.layer(withIdentifier: id)?.isVisible = L.isEffective(.day_night) }
 
         if changed(.maritime) {
@@ -267,6 +299,31 @@ final class MapRenderer: NSObject {
         if changed(.satellites) { lastSatUpdate = 0 }
         if force { lastNightUpdate = .distantPast }
         updateSelectionTrack()
+    }
+
+    /// Aircraft reports → motion state (only when FlightService's version changes). The per-frame
+    /// placement happens in tick(); between reports planes glide along their track at ground speed.
+    private func syncAircraft() {
+        guard let model else { return }
+        let f = model.flights
+        guard f.version != drawnFlightsVersion else { return }
+        drawnFlightsVersion = f.version
+        var list = Array(f.nearby.values)
+        if let t = f.tracked, f.nearby[t.hex] == nil { list.append(t) }
+        let now = Date()
+        let policy = model.framePlan.interpolate ? MotionPolicy.aircraft : .still
+        var next: [String: TrackedMotion] = [:]
+        var meta: [String: (ground: Bool, label: String)] = [:]
+        next.reserveCapacity(list.count)
+        for a in list {
+            let fix = a.motionFix
+            if var m = planeMotions[a.hex], m.policy == policy { m.update(fix, now: now); next[a.hex] = m }
+            else { next[a.hex] = TrackedMotion(fix: fix, policy: policy) }
+            meta[a.hex] = (a.onGround, a.callsign ?? a.registration ?? "")
+        }
+        planeMotions = next
+        planeMeta = meta
+        lastPlaneUpdate = 0
     }
 
     func updateSelectionTrack() {
@@ -320,6 +377,26 @@ final class MapRenderer: NSObject {
                 if feats.count >= 2000 { break }
             }
             (style.source(withIdentifier: ID.shipsMoving) as? MLNShapeSource)?.shape = MLNShapeCollectionFeature(shapes: feats)
+        }
+
+        // Aircraft: ≤ 30 Hz is plenty (a jet at z8 moves ~1 px per frame at 30 Hz); capped at 1500 on screen.
+        if !planeMotions.isEmpty, t - lastPlaneUpdate >= 1.0 / 30 {
+            lastPlaneUpdate = t
+            var feats: [MLNShape & MLNFeature] = []
+            feats.reserveCapacity(min(planeMotions.count, 1500))
+            for (hex, m) in planeMotions {
+                let p = m.position(at: now)
+                guard bounds.contains(p) else { continue }
+                if m.isAnimating(at: now) { anyMotion = true }
+                let meta = planeMeta[hex]
+                feats.append(FeatureFactory.aircraft(hex: hex, at: p, heading: m.displayHeading(at: now) ?? 0,
+                                                     ground: meta?.ground ?? false, label: meta?.label ?? ""))
+                if feats.count >= 1500 { break }
+            }
+            (style.source(withIdentifier: ID.aircraft) as? MLNShapeSource)?.shape = MLNShapeCollectionFeature(shapes: feats)
+        } else if planeMotions.isEmpty, lastPlaneUpdate != -1 {
+            lastPlaneUpdate = -1
+            (style.source(withIdentifier: ID.aircraft) as? MLNShapeSource)?.shape = MLNShapeCollectionFeature(shapes: [])
         }
 
         // Satellites: zoom-dependent cadence.
@@ -381,6 +458,9 @@ final class MapRenderer: NSObject {
         case .incident(let id): return model.data.incidents.first { $0.id == id }?.point
         case .channel(let id): return model.data.channels.first { $0.id == id }?.point
         case .camera(let id): return model.data.cameras.first { $0.id == id }?.point
+        case .aircraft(let hex):
+            if let mo = planeMotions[hex] { return mo.position(at: now) }
+            return model.flights.aircraft(hex)?.point
         }
     }
 
@@ -409,6 +489,7 @@ final class MapRenderer: NSObject {
             case "i": return .incident("\(id)")
             case "n": return .channel("\(id)")
             case "c": return .camera("\(id)")
+            case "a": return .aircraft("\(id)")
             default: continue
             }
         }

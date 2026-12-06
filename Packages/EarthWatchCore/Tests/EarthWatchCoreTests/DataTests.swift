@@ -131,10 +131,11 @@ final class ParsingTests: XCTestCase {
 
 final class CatalogTests: XCTestCase {
     func testLayerDefaultsMatchDraft() {
-        XCTAssertEqual(LayerCatalog.primary.count, 10, "submarine cables removed in 1.0 (non-commercial licence)")
+        XCTAssertEqual(LayerCatalog.primary.count, 11, "submarine cables removed in 1.0; live aircraft (adsb.lol) added")
         let s = LayerState()
-        XCTAssertEqual(s.primaryOnCount, 5, "'5 of 10 on'")
-        XCTAssertEqual(LayerCatalog.primary(serverEnabled: false).count, 9, "air lanes need the optional Worker")
+        XCTAssertEqual(s.primaryOnCount, 5, "'5 of 11 on'")
+        XCTAssertFalse(s.isOn(.flights), "live aircraft are off by default (daily allowance)")
+        XCTAssertEqual(LayerCatalog.primary(serverEnabled: false).count, 10, "air lanes need the optional Worker")
         XCTAssertEqual(s.primaryOnCount(serverEnabled: false), 5)
         XCTAssertFalse(s.isOn(.sdk_naval), "naval vessels are off by default")
         XCTAssertEqual(Set(LayerCatalog.all.map(\.id)), Set(LayerID.allCases))

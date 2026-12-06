@@ -5,11 +5,11 @@ import Foundation
 
 // MARK: - Layers
 
-/// The 10 user-facing layers (+ the camera-preview sub-option), ids identical to the website.
+/// The 11 user-facing layers (+ the camera-preview sub-option), ids identical to the website.
 /// The website's submarine-cable layer is not in 1.0: its TeleGeography data is CC BY-NC-SA (non-commercial).
 public enum LayerID: String, CaseIterable, Codable, Sendable, Identifiable {
     case maritime, sdk_sea, sdk_naval
-    case satellites, sdk_air
+    case satellites, flights, sdk_air
     case earthquakes, global_incidents, live_news
     case cctv, cctv_previews, day_night
 
@@ -54,7 +54,10 @@ public enum LayerCatalog {
         LayerSpec(id: .sdk_sea, group: .maritime, defaultOn: true, parent: nil, filters: [.sea], refresh: 600, symbol: "point.topleft.down.to.point.bottomright.curvepath", color: "#5FEBDD"),
         LayerSpec(id: .sdk_naval, group: .maritime, defaultOn: false, parent: nil, filters: [.sea], refresh: 30, symbol: "shield.lefthalf.filled", color: "#9FB3C8"),
         LayerSpec(id: .satellites, group: .airSpace, defaultOn: true, parent: nil, filters: [.sky], refresh: 6 * 3600, symbol: "dot.radiowaves.left.and.right", color: "#BDB3FF"),
-        LayerSpec(id: .sdk_air, group: .airSpace, defaultOn: false, parent: nil, filters: [.sky], refresh: 600, symbol: "airplane", color: "#8EC5FF"),
+        // Live aircraft near the map centre, straight from adsb.lol (ODbL 1.0); off by default — it uses the
+        // 500-requests-per-day allowance, so it refreshes no faster than every 30 s and only when zoomed in.
+        LayerSpec(id: .flights, group: .airSpace, defaultOn: false, parent: nil, filters: [.sky], refresh: 30, symbol: "airplane", color: "#FFCF6E"),
+        LayerSpec(id: .sdk_air, group: .airSpace, defaultOn: false, parent: nil, filters: [.sky], refresh: 600, symbol: "airplane.path.dotted", color: "#8EC5FF"),
         LayerSpec(id: .earthquakes, group: .events, defaultOn: true, parent: nil, filters: [.hazards], refresh: 60, symbol: "waveform.path.ecg", color: "#FF9A5C"),
         LayerSpec(id: .global_incidents, group: .events, defaultOn: false, parent: nil, filters: [.hazards], refresh: 900, symbol: "exclamationmark.triangle.fill", color: "#FFC857"),
         LayerSpec(id: .live_news, group: .events, defaultOn: false, parent: nil, filters: [.hazards], refresh: 86400, symbol: "dot.radiowaves.forward", color: "#FF7A8A"),
@@ -182,7 +185,7 @@ public enum FramePolicy {
 // MARK: - Search
 
 public struct SearchItem: Hashable, Sendable, Identifiable {
-    public enum Kind: String, Sendable, Codable { case vessel, satellite, quake, incident, camera, channel, place }
+    public enum Kind: String, Sendable, Codable { case vessel, satellite, aircraft, quake, incident, camera, channel, place }
     public var id: String
     public var kind: Kind
     public var title: String

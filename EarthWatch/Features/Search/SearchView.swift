@@ -13,6 +13,9 @@ struct SearchView: View {
     @State private var places: [SearchItem] = []
     @State private var index: [SearchItem] = []
     @FocusState private var focused: Bool
+    @State private var flightState: FlightSearchState = .idle
+
+    enum FlightSearchState: Equatable { case idle, searching, message(String) }
 
     var body: some View {
         NavigationStack {
@@ -28,9 +31,10 @@ struct SearchView: View {
                     }
                     Section { Text(L("search.hint")).foregroundStyle(DS.Colors.text3).font(.system(size: 14)) }
                 } else {
+                    if FlightQuery.looksLikeFlight(query) { flightSection }
                     if !results.isEmpty { Section(L("search.section.live")) { ForEach(results) { row($0) } } }
                     if !places.isEmpty { Section(L("search.section.places")) { ForEach(places) { row($0) } } }
-                    if results.isEmpty && places.isEmpty {
+                    if results.isEmpty && places.isEmpty && !FlightQuery.looksLikeFlight(query) {
                         ContentUnavailableView.search(text: query)
                     }
                 }
@@ -39,10 +43,12 @@ struct SearchView: View {
             .background(Color(hex: "#070B12"))
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L("search.placeholder"))
             .searchFocusedIfAvailable($focused)
+            .onSubmit(of: .search) { if FlightQuery.looksLikeFlight(query) { findFlight() } }
+            .onChange(of: query) { _, _ in if flightState != .searching { flightState = .idle } }
             .navigationTitle(L("search.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common.close")) { dismiss() } } }
-            .task { index = model.data.searchItems(); focused = true }
+            .task { index = model.data.searchItems() + model.flights.searchItems(); focused = true }
             .task(id: query) {
                 try? await Task.sleep(for: .milliseconds(160))   // debounce
                 guard !Task.isCancelled else { return }
@@ -50,6 +56,53 @@ struct SearchView: View {
                 let idx = index
                 results = await Task.detached { SearchRanker.rank(idx, query: q) }.value
                 places = await geocode(q)
+            }
+        }
+    }
+
+    /// Live flight lookup on adsb.lol — runs only when asked (tap or Return), so typing costs no allowance.
+    private var flightSection: some View {
+        Section {
+            Button(action: findFlight) {
+                HStack(spacing: 12) {
+                    Image(systemName: "airplane").foregroundStyle(Color(hex: "#FFCF6E")).frame(width: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(LF("flights.search.find", query.trimmingCharacters(in: .whitespaces).uppercased())).lineLimit(1)
+                        Text(L("flights.search.hint")).font(.system(size: 12.5)).foregroundStyle(DS.Colors.text3).lineLimit(2)
+                    }
+                    Spacer()
+                    if flightState == .searching { ProgressView() }
+                }
+            }
+            .disabled(flightState == .searching)
+            .listRowBackground(Color.white.opacity(0.05))
+            if case .message(let key) = flightState {
+                Text(L(key)).font(.system(size: 13)).foregroundStyle(DS.Colors.text2)
+                    .listRowBackground(Color.white.opacity(0.05))
+            }
+        } header: {
+            Text(L("search.section.flights"))
+        } footer: {
+            Text(L("flights.attribution")).font(.system(size: 11.5)).foregroundStyle(DS.Colors.text3)
+        }
+    }
+
+    private func findFlight() {
+        guard flightState != .searching else { return }
+        let q = query
+        flightState = .searching
+        Task {
+            let r = await model.flights.lookup(q)
+            switch r {
+            case .found(let a):
+                flightState = .idle
+                Haptics.success()
+                dismiss()
+                model.trackAircraft(a)
+            case .notFound: flightState = .message("flights.search.notFound")
+            case .rateLimited: flightState = .message("flights.notice.rateLimited")
+            case .quotaOut: flightState = .message("flights.notice.quotaOut")
+            case .offline: flightState = .message("flights.search.offline")
             }
         }
     }
@@ -74,6 +127,7 @@ struct SearchView: View {
         switch item.kind {
         case .vessel: if let m = Int(item.id) { model.layers.set(.maritime, true); model.selection = .vessel(m) }
         case .satellite: if let n = Int(item.id) { model.layers.set(.satellites, true); model.selection = .satellite(n) }
+        case .aircraft: model.selection = .aircraft(item.id)
         case .quake: model.layers.set(.earthquakes, true); model.selection = .quake(item.id)
         case .incident: model.selection = .incident(item.id)
         case .camera: model.layers.set(.cctv, true); model.selection = .camera(item.id)
@@ -104,6 +158,7 @@ struct SearchView: View {
         switch k {
         case .vessel: return "ferry.fill"
         case .satellite: return "dot.radiowaves.left.and.right"
+        case .aircraft: return "airplane"
         case .quake: return "waveform.path.ecg"
         case .incident: return "exclamationmark.triangle.fill"
         case .camera: return "video.fill"

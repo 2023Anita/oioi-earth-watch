@@ -42,6 +42,11 @@ enum Fmt {
         Measurement(value: km, unit: UnitLength.kilometers).formatted(.measurement(width: .abbreviated, usage: .road, numberFormatStyle: .number.precision(.fractionLength(0))))
     }
 
+    /// Aircraft altitude: feet worldwide (aviation convention), digits localised.
+    static func feet(_ ft: Double) -> String {
+        Measurement(value: ft.rounded(), unit: UnitLength.feet).formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
+    }
+
     static func degrees(_ d: Double) -> String { Int(d.rounded()).formatted(.number) + "°" }
 
     static func coordinate(_ p: GeoPoint) -> String {

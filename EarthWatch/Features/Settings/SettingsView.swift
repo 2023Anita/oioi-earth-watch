@@ -102,19 +102,17 @@ struct AboutView: View {
 
     /// Attribution list — keep in sync with docs/data-sources.md.
     static var sources: [(String, String)] {
-        var list: [(String, String)] = [
+        let list: [(String, String)] = [
             ("USGS Earthquake Hazards Program", "earthquake.usgs.gov · public domain (U.S. Government)"),
             ("CelesTrak", "celestrak.org · orbital elements (GP/TLE), positions computed on device"),
             ("Fintraffic Digitraffic", "meri.digitraffic.fi · AIS open data (Baltic Sea), CC BY 4.0"),
             ("GDELT Project", "gdeltproject.org · event records; links to original publishers"),
+            ("adsb.lol", "api.adsb.lol · live aircraft positions (ADS-B) and routes, read directly by the app · © adsb.lol contributors, ODbL 1.0 (opendatacommons.org/licenses/odbl/1-0/)"),
             ("Traffic cameras", "Government / transport agencies only: TfL, LTA Singapore, HK Transport Department, Fintraffic, NZTA, Caltrans, DriveBC"),
             ("NASA EOSDIS GIBS", "VIIRS Black Marble night lights · NASA open data"),
             ("OpenFreeMap · OpenMapTiles · OpenStreetMap", "© OpenStreetMap contributors (ODbL) · © OpenMapTiles"),
             ("MapLibre Native", "BSD 2-Clause"),
         ]
-        if AppConfig.current.serverEnabled {
-            list.insert(("adsb.lol", "ADS-B aggregate for air-lane lines · ODbL 1.0"), at: 4)
-        }
         return list
     }
 }

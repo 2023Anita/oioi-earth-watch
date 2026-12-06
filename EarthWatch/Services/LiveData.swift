@@ -81,7 +81,7 @@ final class LiveData {
     }
 
     func setEnabled(_ layers: Set<LayerID>) {
-        var wanted = layers.subtracting([.day_night, .cctv_previews])
+        var wanted = layers.subtracting([.day_night, .cctv_previews, .flights])   // flights: FlightService
         if !serverEnabled { wanted.subtract(LayerCatalog.serverOnly) }
         guard wanted != enabled else { return }
         enabled = wanted
@@ -192,7 +192,7 @@ final class LiveData {
         case .cctv:
             let env = try await direct.cameras()
             cameras = env.data.cameras; bump(.cctv, env); await cache.store(env, as: "cameras")
-        case .sdk_air, .day_night, .cctv_previews:
+        case .sdk_air, .day_night, .cctv_previews, .flights:
             break
         }
     }
@@ -262,7 +262,7 @@ final class LiveData {
                 if let (env, data) = try await api.fetch(.airLanes, as: LineCollection.self) {
                     airLanes = env.data.features; bump(.sdk_air, env); await cache.store(data, as: "air-lanes")
                 }
-            case .day_night, .cctv_previews:
+            case .day_night, .cctv_previews, .flights:
                 break
             }
     }

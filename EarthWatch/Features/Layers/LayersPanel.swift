@@ -50,7 +50,9 @@ struct LayersPanel: View {
                         }
                     }
                     Text(L("layers.note")).font(.system(size: 12)).foregroundStyle(DS.Colors.text3)
-                        .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 14).padding(.bottom, 30)
+                        .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 14)
+                    Text(L("flights.layerNote")).font(.system(size: 12)).foregroundStyle(DS.Colors.text3)
+                        .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 6).padding(.bottom, 30)
                 }
                 .animation(DS.Motion.snappy, value: filter)
             }
@@ -94,6 +96,12 @@ struct LayerRow: View {
     }
 
     private func subtitle(_ s: LayerStatus?) -> String {
+        if spec.id == .flights, model.layers.isOn(.flights) {
+            let f = model.flights
+            if let n = f.notice { return L(n.key) }
+            if f.nearbyFailed { return L("layers.status.offline") }
+            if f.nearbyUpdatedAt == nil { return L("layers.status.loading") }
+        }
         if let s, s.failed { return L("layers.status.offline") }
         if let s, s.isLoading, s.updatedAt == nil { return L("layers.status.loading") }
         return L(spec.subtitleKey)
@@ -109,6 +117,7 @@ struct LayerRow: View {
         case .global_incidents: return d.incidents.count
         case .live_news: return d.channels.count
         case .cctv: return d.cameras.count
+        case .flights: return model.flights.nearby.count
         default: return nil
         }
     }

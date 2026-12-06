@@ -14,6 +14,8 @@ enum Selection: Equatable, Identifiable {
     case incident(String)
     case channel(String)
     case camera(String)
+    /// Live aircraft by ICAO hex (adsb.lol).
+    case aircraft(String)
 
     var id: String {
         switch self {
@@ -23,6 +25,7 @@ enum Selection: Equatable, Identifiable {
         case .incident(let i): return "i\(i)"
         case .channel(let c): return "n\(c)"
         case .camera(let c): return "c\(c)"
+        case .aircraft(let h): return "a\(h)"
         }
     }
 }
@@ -41,12 +44,18 @@ struct CameraRequest: Equatable {
 final class AppModel {
     let data = LiveData()
     let library = LocalLibrary()
+    let flights = FlightService()
 
-    var layers: LayerState { didSet { persistLayers(); data.setEnabled(layers.enabled) } }
+    var layers: LayerState { didSet { persistLayers(); data.setEnabled(layers.enabled); flights.setLayerOn(layers.isOn(.flights)) } }
     var projection: Projection { didSet { UserDefaults.standard.set(projection.rawValue, forKey: Keys.projection) } }
-    var selection: Selection? { didSet { if selection != nil { Haptics.select() } } }
+    var selection: Selection? {
+        didSet {
+            if selection != nil { Haptics.select() }
+            if case .aircraft(let hex)? = selection { flights.track(hex) } else { flights.track(nil) }
+        }
+    }
     var cameraRequest: CameraRequest?
-    var followSelection = false
+    var followSelection = false { didSet { flights.setFollowing(followSelection) } }
 
     var showLayers = false
     var showSearch = false
@@ -83,6 +92,20 @@ final class AppModel {
     func start() async {
         await data.warmStart()
         data.setEnabled(layers.enabled)
+        flights.setLayerOn(layers.isOn(.flights))
+    }
+
+    /// A flight found by search: select it, fly there, then let the camera follow it.
+    func trackAircraft(_ a: Aircraft) {
+        flights.adopt(a)
+        followSelection = false
+        selection = .aircraft(a.hex)
+        fly(to: a.point, zoom: 7.5)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1.4))
+            guard let self, self.selection == .aircraft(a.hex) else { return }
+            self.followSelection = true
+        }
     }
 
     func toggle(_ id: LayerID) {
@@ -111,6 +134,7 @@ final class AppModel {
     func scenePhaseChanged(_ phase: ScenePhase) {
         conditions.isForeground = (phase == .active)
         data.setActive(phase == .active)
+        flights.setActive(phase == .active)
     }
 
     private func observeSystem() {
