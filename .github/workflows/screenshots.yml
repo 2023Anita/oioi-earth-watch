@@ -74,11 +74,11 @@ jobs:
             [ "$OPEN" != "-" ] && ARGS+=(-ewOpen "$OPEN")
             [ "$CAM" != "-" ] && ARGS+=(-ewCamera "$CAM")
             [ "$OPEN" = "search" ] && ARGS+=(-ewQuery "CA981")
-            to 120 xcrun simctl launch "$U" "$BID" "${ARGS[@]}" < /dev/null || echo "launch timed out"
+            to 120 xcrun simctl launch --stdout="$PWD/shots/$NAME.log" --stderr="$PWD/shots/$NAME.log" "$U" "$BID" "${ARGS[@]}" < /dev/null || echo "launch timed out"
             echo "launched $(date +%T)"
             sleep "$WAIT"
             to 60 xcrun simctl io "$U" screenshot "shots/$NAME.png" < /dev/null || echo "screenshot timed out"
-            echo "done $(date +%T)"
+            echo "done $(date +%T)"; grep -E "^EW " "shots/$NAME.log" 2>/dev/null | head -5
             echo "::endgroup::"
           done <<'EOF'
           iphone-en-home|phone|en|large|-|28,100,1.45|earthquakes,satellites,maritime,day_night|globe|30
@@ -88,16 +88,16 @@ jobs:
           iphone-ja-search|phone|ja|large|search|35,139,1.45|earthquakes,satellites,day_night|globe|20
           iphone-en-flights|phone|en|large|-|51.47,-0.45,7.6|flights,day_night|globe|35
           iphone-zh-flights-hint|phone|zh-Hans|large|-|35,105,1.45|flights,maritime,day_night|globe|20
-          iphone-en-baltic-flat|phone|en|large|-|59.6,22,5.4|maritime,day_night|flat|30
-          iphone-en-iss|phone|en|large|iss|0,0,1.45|satellites,day_night|globe|35
+          iphone-en-baltic-flat|phone|en|large|-|59.6,22,5.4|maritime,day_night|flat|40
+          iphone-en-iss|phone|en|large|iss|0,0,1.45|satellites,day_night|globe|50
           iphone-de-xxxl-home|phone|de|extra-extra-extra-large|-|48,10,1.45|earthquakes,satellites,maritime,day_night|globe|25
           iphone-ru-xxxl-onboarding|phone|ru|extra-extra-extra-large|onboarding|55,37,1.45|earthquakes,day_night|globe|15
           iphone-zh-a11yxl-layers|phone|zh-Hans|accessibility-extra-large|layers|28,110,1.45|earthquakes,satellites,day_night|globe|15
           iphone-el-a11yxl-settings|phone|el|accessibility-extra-large|settings|38,23,1.45|earthquakes,day_night|globe|15
-          ipad-en-home|pad|en|large|-|28,100,1.6|earthquakes,satellites,maritime,day_night|globe|30
-          ipad-ar-home|pad|ar|large|-|25,45,1.6|earthquakes,satellites,maritime,day_night|globe|25
-          ipad-zh-onboarding|pad|zh-Hans|large|onboarding|28,110,1.6|earthquakes,day_night|globe|15
-          ipad-he-layers|pad|he|large|layers|32,35,1.6|earthquakes,satellites,day_night|globe|15
+          ipad-en-home|pad|en|large|-|28,100,1.6|earthquakes,satellites,maritime,day_night|globe|75
+          ipad-ar-home|pad|ar|large|-|25,45,1.6|earthquakes,satellites,maritime,day_night|globe|60
+          ipad-zh-onboarding|pad|zh-Hans|large|onboarding|28,110,1.6|earthquakes,day_night|globe|45
+          ipad-he-layers|pad|he|large|layers|32,35,1.6|earthquakes,satellites,day_night|globe|45
           EOF
           ls -la shots
       - if: always()

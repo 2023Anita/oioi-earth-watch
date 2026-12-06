@@ -73,9 +73,9 @@ struct MapContainer: UIViewRepresentable {
             map.styleURL = MapStyle.fileURL(projection: model.projection, language: lang)
         }
         let insets = model.mapInsets
-        if map.contentInset != insets {
+        if c.appliedInsets != insets {
+            c.appliedInsets = insets
             map.setContentInset(insets, animated: c.styleReady, completionHandler: nil)
-            map.attributionButtonMargins = CGPoint(x: 10, y: max(8, insets.bottom + 6))
         }
         if map.showsUserLocation != model.location.showsPuck {
             map.showsUserLocation = model.location.showsPuck
@@ -100,6 +100,7 @@ struct MapContainer: UIViewRepresentable {
         private weak var map: MLNMapView?
         private(set) var flying = false
         private(set) var styleReady = false
+        var appliedInsets = UIEdgeInsets.zero
         private var lastCameraPush: CFTimeInterval = 0
         private var lastCameraSave: CFTimeInterval = 0
 

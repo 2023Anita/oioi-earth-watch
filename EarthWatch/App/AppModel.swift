@@ -173,12 +173,14 @@ final class AppModel {
     // MARK: map callbacks
 
     func styleLoaded(_ p: Projection) {
+        if LaunchOptions.current.screenshot { print("EW style loaded \(p.rawValue) \(Date())") }
         loadedProjection = p
         styleError = nil
         if !mapReady { withAnimation(DS.Motion.gentle) { mapReady = true } }
     }
 
     func styleFailed(_ message: String) {
+        if LaunchOptions.current.screenshot { print("EW style FAILED \(message)") }
         styleError = message
         if !mapReady { withAnimation(DS.Motion.gentle) { mapReady = true } }
     }

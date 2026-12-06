@@ -32,10 +32,13 @@ enum MapStyle {
             ? ["coalesce", ["get", name], ["get", "name:zh"], ["get", "name:latin"], ["get", "name"]]
             : ["coalesce", ["get", name], ["get", "name:latin"], ["get", "name"]]
         // OSM sometimes stores variants separated by ";" ("英国;英國"): show only the first one.
-        let label: [Any] = ["let", "n", ["to-string", raw],
-                            ["case", [">", ["index-of", ";", ["var", "n"]], 0],
-                             ["slice", ["var", "n"], 0, ["index-of", ";", ["var", "n"]]],
-                             ["var", "n"]]]
+        func firstOf(_ sep: String, _ input: Any) -> [Any] {
+            ["let", "s", input,
+             ["case", [">", ["index-of", sep, ["var", "s"]], 0],
+              ["slice", ["var", "s"], 0, ["index-of", sep, ["var", "s"]]],
+              ["var", "s"]]]
+        }
+        let label: [Any] = firstOf(" / ", firstOf(";", ["to-string", raw]))
         return [
             "version": 8,
             "name": "OiOi Earth Watch Night",
