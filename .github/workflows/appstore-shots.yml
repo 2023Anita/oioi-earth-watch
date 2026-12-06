@@ -1,0 +1,111 @@
+# App Store screenshots (manual): 6.9" iPhone (iPhone 17 Pro Max, 1320x2868) and 13" iPad (iPad Pro 13-inch, 2064x2752)
+# in all 16 languages. Debug simulator build only for the -ewScreenshot launch options (LaunchOptions in AppModel.swift);
+# the UI is the same code as the release build. One build job, then one job per device x language group.
+# Shots: 01-home, 02-flights, 03-iss, 04-layers, 05-cameras, 06-onboarding, 07-baltic (pick 3-5 per language afterwards).
+name: App Store screenshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      langs:
+        description: "Space-separated languages to shoot (empty = all 16)"
+        required: false
+        default: ""
+      only:
+        description: "Comma-separated shot names (empty = all)"
+        required: false
+        default: ""
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: brew install xcodegen && xcodegen generate
+      - name: Build (Debug, simulator)
+        run: |
+          set -o pipefail
+          xcodebuild build -project EarthWatch.xcodeproj -scheme EarthWatch -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO 2>&1 | tee build.log | grep -E "error:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log
+          cd build/DerivedData/Build/Products/Debug-iphonesimulator && zip -qry "$GITHUB_WORKSPACE/app.zip" EarthWatch.app
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: app.zip, retention-days: 2 }
+
+  shots:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [iphone, ipad]
+        group: ["en zh-Hans zh-Hant ja", "ko de es fr", "it pt-BR ru tr", "id el ar he"]
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: app }
+      - run: unzip -q app.zip
+      - name: Simulator
+        timeout-minutes: 15
+        run: |
+          if [ "${{ matrix.kind }}" = iphone ]; then NAMES="iPhone 17 Pro Max|iPhone 16 Pro Max"; else NAMES="iPad Pro 13-inch (M5)|iPad Pro 13-inch (M4)|iPad Air 13-inch (M3)"; fi
+          DT=$(xcrun simctl list devicetypes -j | python3 -c "
+          import json,sys
+          names=sys.argv[1].split('|'); d={x['name']:x['identifier'] for x in json.load(sys.stdin)['devicetypes']}
+          print(next(d[n] for n in names if n in d))" "$NAMES")
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS'];r.sort(key=lambda x:[int(p) for p in x['version'].split('.')]);print(r[-1]['identifier'])")
+          echo "DT=$DT RT=$RT"
+          UDID=$(xcrun simctl create Shots "$DT" "$RT")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" EarthWatch.app
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+      - name: Screenshots
+        timeout-minutes: 60
+        env:
+          LANGS_IN: ${{ github.event.inputs.langs }}
+          ONLY: ${{ github.event.inputs.only }}
+        run: |
+          B=com.oioiacademy.earthwatch
+          T() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          if [ "${{ matrix.kind }}" = iphone ]; then W=1; Z=1.45; else W=2; Z=1.6; fi
+          # warm-up: first launch compiles the Metal shaders and fills the disk caches (satellites, quakes)
+          T 120 xcrun simctl launch "$UDID" $B -ewScreenshot YES -ewLayers earthquakes,satellites,maritime,day_night >/dev/null || true
+          sleep $((40 * W)); T 30 xcrun simctl terminate "$UDID" $B || true
+          for lang in ${{ matrix.group }}; do
+            if [ -n "$LANGS_IN" ] && ! echo " $LANGS_IN " | grep -q " $lang "; then continue; fi
+            case $lang in en) loc=en_US;; zh-Hans) loc=zh_CN;; zh-Hant) loc=zh_TW;; ja) loc=ja_JP;; ko) loc=ko_KR;; de) loc=de_DE;;
+              es) loc=es_ES;; fr) loc=fr_FR;; it) loc=it_IT;; pt-BR) loc=pt_BR;; ru) loc=ru_RU;; tr) loc=tr_TR;; id) loc=id_ID;;
+              el) loc=el_GR;; ar) loc=ar_SA;; he) loc=he_IL;; esac
+            out="shots/${{ matrix.kind }}/$lang"; mkdir -p "$out"
+            # name | wait (s, x W on iPad) | launch args
+            shot() { n=$1; w=$2; shift 2
+              if [ -n "$ONLY" ] && ! echo ",$ONLY," | grep -q ",$n,"; then return; fi
+              echo "$(date +%T) $lang $n"
+              T 30 xcrun simctl terminate "$UDID" $B 2>/dev/null || true
+              T 120 xcrun simctl launch "$UDID" $B -AppleLanguages "($lang)" -AppleLocale $loc -ewScreenshot YES "$@" >/dev/null || echo "launch failed"
+              sleep $((w * W))
+              T 150 xcrun simctl io "$UDID" screenshot "$out/$n.png" || echo "screenshot failed"; }
+            shot 01-home 28 -ewProjection globe -ewCamera "28,100,$Z" -ewLayers earthquakes,satellites,maritime,day_night
+            shot 02-flights 35 -ewProjection globe -ewCamera "51.47,-0.45,7.6" -ewLayers flights,day_night
+            shot 03-iss 45 -ewProjection globe -ewOpen iss -ewCamera "0,0,$Z" -ewLayers satellites,day_night
+            shot 04-layers 18 -ewProjection globe -ewOpen layers -ewCamera "32,35,$Z" -ewLayers earthquakes,satellites,day_night
+            shot 05-cameras 40 -ewProjection globe -ewCamera "51.507,-0.12,11.5" -ewLayers cctv,cctv_previews,day_night
+            shot 06-onboarding 15 -ewProjection globe -ewOpen onboarding -ewCamera "28,110,$Z" -ewLayers earthquakes,satellites,day_night
+            shot 07-baltic 40 -ewProjection flat -ewCamera "59.6,22,5.4" -ewLayers maritime,day_night
+          done
+          python3 -c "
+          import struct,glob
+          for p in sorted(glob.glob('shots/*/*/*.png')):
+              b=open(p,'rb').read(24); print(p, struct.unpack('>II', b[16:24]))"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: appstore-shots-${{ matrix.kind }}-${{ strategy.job-index }}
+          path: shots/
