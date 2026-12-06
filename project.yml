@@ -1,0 +1,115 @@
+# OiOi Earth Watch · OiOi 地球瞭望 · OiOi 地球ウォッチ — XcodeGen 工程定义
+# 生成：brew install xcodegen && xcodegen generate   （.xcodeproj 不入库）
+# 结构参照同账号已上架的 2023Anita/oioi-data-cosmos 与 oioi-confmap-ios。
+name: EarthWatch
+
+options:
+  bundleIdPrefix: com.oioiacademy
+  developmentLanguage: en
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+packages:
+  # 地图：MapLibre Native iOS（Metal）。稳定版 7.1.0 只有墨卡托 2D；
+  # 3D 地球需要预发布的 globe 构建（2026.11.2-globe，PR maplibre-native#4533）。
+  # 切换方法见 README「3D 地球」：把下面 exactVersion 改成 2026.11.2-globe 即可，代码无需改动
+  # （样式里写 "projection": {"type": "globe"}，稳定版会忽略并按墨卡托绘制）。
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    exactVersion: 7.1.0
+  EarthWatchCore:
+    path: Packages/EarthWatchCore
+
+settings:
+  base:
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: 1
+    SWIFT_VERSION: "5.0"
+    # 与 Sleep Magic / Data Cosmos / ConfMap 同一开发者团队（公开 Team ID，不是密钥）
+    DEVELOPMENT_TEAM: Q363G77A3C
+    CODE_SIGN_STYLE: Automatic
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    # String Catalog 由 tools/build_strings.py 生成（manual），不让编译器自动抽取
+    SWIFT_EMIT_LOC_STRINGS: NO
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
+    DEAD_CODE_STRIPPING: YES
+    TARGETED_DEVICE_FAMILY: "1,2"
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+    Release:
+      SWIFT_COMPILATION_MODE: wholemodule
+
+configFiles:
+  Debug: Config/App.xcconfig
+  Release: Config/App.xcconfig
+
+targets:
+  EarthWatch:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: EarthWatch
+      - path: Config/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    dependencies:
+      - package: MapLibre
+        product: MapLibre
+      - package: EarthWatchCore
+        product: EarthWatchCore
+    settings:
+      base:
+        PRODUCT_NAME: EarthWatch
+        PRODUCT_BUNDLE_IDENTIFIER: com.oioiacademy.earthwatch
+        INFOPLIST_FILE: Config/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"          # iPhone + iPad
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+
+  # 宿主 App 内的轻量测试（服务层 + 本地化完整性）；纯逻辑测试在 Packages/EarthWatchCore（Linux 也能跑）。
+  EarthWatchTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: EarthWatchTests
+    dependencies:
+      - target: EarthWatch
+      - package: EarthWatchCore
+        product: EarthWatchCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.oioiacademy.earthwatch.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/EarthWatch.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/EarthWatch"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        CODE_SIGNING_ALLOWED: NO
+
+schemes:
+  EarthWatch:
+    build:
+      targets:
+        EarthWatch: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - EarthWatchTests
+        - package: EarthWatchCore/EarthWatchCoreTests
+    archive:
+      config: Release
+    profile:
+      config: Release

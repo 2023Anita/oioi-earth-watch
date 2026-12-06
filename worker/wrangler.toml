@@ -1,0 +1,42 @@
+# OiOi Earth Watch API — Cloudflare Worker.
+# OPTIONAL and NOT deployed: the iOS app works without it (direct public sources).  Deploy steps: see README.md (needs a Cloudflare account + `wrangler login`).
+name = "oioi-earthwatch-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Air-lane sampler (adsb.lol) and cache warmer.
+[triggers]
+crons = ["*/10 * * * *"]
+
+# Last-good snapshots so an upstream outage serves stale data instead of errors.
+# Create with: npx wrangler kv namespace create SNAPSHOTS  → paste the id below.
+[[kv_namespaces]]
+binding = "SNAPSHOTS"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Long-lived aggregators: aisstream.io WebSocket → ship snapshot; ADS-B samples → air lanes.
+[[durable_objects.bindings]]
+name = "AIS_HUB"
+class_name = "AisHub"
+
+[[durable_objects.bindings]]
+name = "AIR_HUB"
+class_name = "AirHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AisHub", "AirHub"]
+
+[vars]
+# Shown in the app's "Source:" line.
+APP_NAME = "OiOi Earth Watch"
+# Comma-separated origins allowed for CORS (the iOS app does not need CORS; this is for a future web page).
+ALLOWED_ORIGINS = "https://2023anita.github.io"
+# aisstream.io is OFF in 1.0 (ships = Fintraffic Digitraffic, Baltic). Set "true" + the secret below to turn it on.
+AISSTREAM_ENABLED = "false"
+
+# Secrets (never in this file):
+#   npx wrangler secret put AISSTREAM_API_KEY     # https://aisstream.io (free key). Without it the ship
+#                                                 # layer falls back to Fintraffic Digitraffic (Baltic only).
+#   npx wrangler secret put DIGITRAFFIC_USER      # optional contact string sent as Digitraffic-User header

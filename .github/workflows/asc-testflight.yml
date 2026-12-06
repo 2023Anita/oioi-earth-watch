@@ -1,0 +1,20 @@
+name: TestFlight internal group / status
+
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: "group,status | invite"
+        default: "group,status"
+
+jobs:
+  asc:
+    runs-on: ubuntu-latest
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip3 install --quiet pyjwt cryptography requests
+      - run: python3 tools/asc_testflight.py "${{ github.event.inputs.steps }}"

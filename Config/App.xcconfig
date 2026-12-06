@@ -1,0 +1,13 @@
+// OiOi Earth Watch — build settings shared by Debug/Release.
+// 1.0 needs no server: with EW_API_BASE_URL empty the app reads every layer straight from the free
+// public sources (USGS, CelesTrak, GDELT, Fintraffic Digitraffic, government camera APIs).
+// To use the optional Cloudflare Worker (worker/), put its HTTPS URL in Config/Secrets.xcconfig
+// (git-ignored) or the repository variable EW_API_BASE_URL; it adds server-only layers (air lanes).
+
+EW_API_BASE_URL =
+
+// YES only when project.yml pins a MapLibre globe build (see README "3D globe"); otherwise the 3D/2D
+// controls are hidden because the stable renderer always draws Mercator.
+EW_GLOBE_ENABLED = NO
+
+#include? "Secrets.xcconfig"

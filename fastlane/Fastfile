@@ -1,0 +1,63 @@
+# OiOi Earth Watch — fastlane (runs in GitHub Actions).
+# Same flow as 2023Anita/oioi-data-cosmos: App Store Connect API key + the existing
+# "Apple Distribution: Lixin Yin" certificate (secrets only) → profile → manual signing → archive → TestFlight.
+# Secrets: ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8 / IOS_DIST_P12_A+B (→ DIST_P12_PATH) / IOS_DIST_P12_PASSWORD.
+default_platform(:ios)
+
+PROJECT = "EarthWatch.xcodeproj"
+SCHEME = "EarthWatch"
+TEAM_ID = "Q363G77A3C"
+APP_ID = "com.oioiacademy.earthwatch"
+KEYCHAIN = "fastlane_tmp_keychain"
+CERT_ID = "J6DKR537D6"   # same distribution certificate as Sleep Magic / Data Cosmos / ConfMap
+PROFILE_NAME = "OiOi EarthWatch AppStore #{APP_ID}"
+
+platform :ios do
+  desc "Ensure the App ID exists. 1.0 needs no capability: no push, no App Group, no iCloud, no HealthKit."
+  private_lane :ensure_app_id do |options|
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: options[:api_key])
+    begin
+      bundle_id = Spaceship::ConnectAPI::BundleId.find(APP_ID)
+      if bundle_id.nil?
+        UI.message("Registering App ID #{APP_ID}")
+        Spaceship::ConnectAPI::BundleId.create(name: "OiOi Earth Watch", platform: Spaceship::ConnectAPI::BundleIdPlatform::IOS, identifier: APP_ID)
+      end
+    rescue => e
+      UI.important("Could not verify App ID #{APP_ID}: #{e.message}")
+    end
+  end
+
+  desc "Unit tests on the simulator (no signing)"
+  lane :test do
+    run_tests(project: PROJECT, scheme: SCHEME, devices: ["iPhone 17 Pro"], code_coverage: false,
+              xcargs: "CODE_SIGNING_ALLOWED=NO")
+  end
+
+  desc "Sign, archive and upload to TestFlight (internal testing only; never submits for review)"
+  lane :beta do
+    setup_ci if ENV["CI"]
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: ENV.fetch("ASC_KEY_P8"),
+      is_key_content_base64: !ENV["ASC_KEY_P8"].to_s.include?("BEGIN PRIVATE KEY"),
+      in_house: false
+    )
+    ensure_app_id(api_key: api_key)
+    import_certificate(certificate_path: ENV.fetch("DIST_P12_PATH"), certificate_password: ENV.fetch("IOS_DIST_P12_PASSWORD"),
+                       keychain_name: KEYCHAIN, keychain_password: "")
+    get_provisioning_profile(api_key: api_key, app_identifier: APP_ID, team_id: TEAM_ID, cert_id: CERT_ID,
+                             provisioning_name: PROFILE_NAME, ignore_profiles_with_different_name: true,
+                             force: ENV["SIGH_FORCE"] == "true", output_path: "build/profiles", filename: "#{APP_ID}.mobileprovision")
+    update_code_signing_settings(use_automatic_signing: false, path: PROJECT, targets: ["EarthWatch"], team_id: TEAM_ID,
+                                 bundle_identifier: APP_ID, profile_name: PROFILE_NAME, code_sign_identity: "Apple Distribution")
+    build_app(
+      project: PROJECT, scheme: SCHEME, configuration: "Release", clean: true,
+      output_directory: "build/export", buildlog_path: "build/logs", export_method: "app-store",
+      xcargs: "CURRENT_PROJECT_VERSION=#{ENV.fetch('GITHUB_RUN_NUMBER', '1')} DEVELOPMENT_TEAM=#{TEAM_ID}",
+      export_options: { method: "app-store", signingStyle: "manual", teamID: TEAM_ID,
+                        provisioningProfiles: { APP_ID => PROFILE_NAME }, uploadSymbols: true }
+    )
+    upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
+  end
+end
