@@ -45,25 +45,6 @@ def unescape(v):
 
 stats("A", RAW_A)
 stats("B", RAW_B)
-if os.getenv("B64_DIAG_POSITIONS") == "1":
-    # Positions (not characters) where a character repeats its predecessor — reveals a periodic insertion.
-    for name, v in (("A", clean(RAW_A)), ("B", clean(RAW_B))):
-        print(f"{name} doubled-at: {[i for i in range(1, len(v)) if v[i] == v[i - 1]]}")
-        # Repeated 12-char windows (impossible by chance in random base64) → a segment typed twice.
-        seen, reps = {}, []
-        for i in range(len(v) - 11):
-            w = v[i:i + 12]
-            if w in seen:
-                reps.append((seen[w], i))
-            else:
-                seen[w] = i
-        runs = []
-        for x, y in reps:
-            if runs and runs[-1][0] + runs[-1][2] == x and runs[-1][1] + runs[-1][2] == y:
-                runs[-1][2] += 1
-            else:
-                runs.append([x, y, 1])
-        print(f"{name} repeated segments (first_pos, second_pos, length+11): {[(x, y, n + 11) for x, y, n in runs]}")
 a, b = clean(RAW_A), clean(RAW_B)
 print(f"part lengths: A={len(a)} B={len(b)}")
 h, raw = digest(a + b)
