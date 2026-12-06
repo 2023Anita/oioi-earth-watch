@@ -45,6 +45,10 @@ def unescape(v):
 
 stats("A", RAW_A)
 stats("B", RAW_B)
+if os.getenv("B64_DIAG_POSITIONS") == "1":
+    # Positions (not characters) where a character repeats its predecessor — reveals a periodic insertion.
+    for name, v in (("A", clean(RAW_A)), ("B", clean(RAW_B))):
+        print(f"{name} doubled-at: {[i for i in range(1, len(v)) if v[i] == v[i - 1]]}")
 a, b = clean(RAW_A), clean(RAW_B)
 print(f"part lengths: A={len(a)} B={len(b)}")
 h, raw = digest(a + b)
